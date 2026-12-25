@@ -27,3 +27,8 @@ The repository and its Pages site are Terraform in `infra/github` (local, untrac
 
 DNS for compassrosesystems.com is managed by hand at Hostinger. This app needs one record there:
 `coc CNAME cleanspin.github.io`
+
+## Credits
+
+Occupation drawings are from [game-icons.net](https://game-icons.net), licensed
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). `scripts/art.mjs` picks them and records who drew them.

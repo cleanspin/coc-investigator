@@ -73,7 +73,7 @@ try {
   console.log("ok age change asks for the right rolls");
 
   const press = (sel) => page.$eval(sel, (e) => e.click());
-  await press('.tab:nth-child(1)'); await press("#age-roll"); await idle();
+  await press("#age-roll"); await idle(); await press('.tab[data-tab=pick]');
   assert.equal(await page.$$eval(".job-card", (all) => all.length), 31);
   await centre('[data-job="Professor"]'); await tap('[data-job="Professor"]');
   const edu = Number(await text(".cell:nth-child(6) .value"));
@@ -84,21 +84,23 @@ try {
   await press('[data-slot="4"]'); await tap('.picker [data-id="Occult"]');
   await page.$eval('[data-skill="Occult"] input', (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
   assert.deepEqual((await state()).points.job, { "Credit Rating": 20, "Library Use": 5, Occult: 37 });
-  assert.equal(await text(".tab:nth-child(2) b"), `${edu * 4 - 62} left`);
+  assert.equal(await text(".tab[data-tab=job] b"), `${edu * 4 - 62} left`);
   await press('[data-slot="5"]');
   await page.type('[data-other="Science"]', "alchemy"); await page.keyboard.press("Enter");
   await page.waitForSelector(".picker:not([open])");
   assert.equal((await state()).picks[5], "Science (Alchemy)");
-  await press(".tab:nth-child(3)"); await press('[data-slot="Language"]');
+  await press(".tab[data-tab=own]"); await press('[data-slot="Language"]');
   await press('.picker [data-id="Language (Latin)"]'); await press('.picker [data-id="Language (Greek)"]');
   await press('.picker [data-id="Language (Greek)"]'); await press(".picker-foot button"); // Greek changed its mind
   assert.equal(await page.$('[data-skill="Language (Greek)"]'), null);
   await press('[data-skill="Language (Latin)"] .more');
   assert.deepEqual((await state()).points.own, { "Language (Latin)": 5 });
-  await press(".tab:nth-child(1)"); await press(".tab:nth-child(2)");
+  await press(".tab[data-tab=pick]"); await press(".tab[data-tab=job]");
   assert.equal((await state()).points.job.Occult, 37);
   console.log("ok occupation after rolling, both pools, chosen and typed skills");
 
+  assert.equal(await page.$eval("#roll", (e) => getComputedStyle(e).display), "none"); // no rolling while spending
+  await press(".tab[data-tab=rolls]");
   await page.click("#roll"); await page.waitForSelector("#unsaved[open]");
   await page.click('#unsaved button[value=""]');
   await page.click("#save"); await page.type("#name", "Ada");
@@ -108,7 +110,7 @@ try {
   const next = await state();
   assert.equal(next.id, null); assert.equal(next.name, ""); assert.notDeepEqual(next.rolls, kept.rolls);
   // An occupation picked on a fresh sheet has its minimum too, and rolling over just that asks nothing.
-  await press('.tab:nth-child(1)'); await press('[data-job="Lawyer"]');
+  await press('.tab[data-tab=pick]'); await press('[data-job="Lawyer"]'); await press('.tab[data-tab=rolls]');
   await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
   assert.deepEqual((await state()).points.job, { "Credit Rating": 30 });
   await page.click("#open"); await page.click("#roster .pick");

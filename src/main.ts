@@ -70,7 +70,7 @@ const derivedOut = new Map(DERIVED.map((key) => {
   $("derived").append(box);
   return [key, value] as const;
 }));
-const skills = new SkillsView($("skills"), () => state, () => { save(); render(); }, tip, () => busy);
+const skills = new SkillsView($("tabs"), $("rolls"), $("skills"), () => state, () => { save(); render(); }, tip, () => busy);
 
 const takers = new Map(CHARACTERISTICS.filter((k) => ["STR", "CON", "DEX", "SIZ"].includes(k)).map((key) => {
   const row = el("label", "taker"), input = el("input"), out = el("output");
@@ -193,7 +193,8 @@ function getTray() {
     }
   })());
 }
-const allDice = () => KEYS.reduce((n, k) => n + diceCount(k), 0) + (bracketFor(state.age).bestLuck ? diceCount("LUCK") : 0);
+/** Dice in the big first throw: everything but Education. */
+const allDice = () => KEYS.reduce((n, k) => n + (k === "EDU" ? 0 : diceCount(k)), 0) + (bracketFor(state.age).bestLuck ? diceCount("LUCK") : 0);
 const warm = async () => { if (!calm.matches) (await getTray())?.warm(allDice()); };
 
 /** Throws dice for values already in `state`; the slots must exist before the throw. */
@@ -265,8 +266,11 @@ function rollKeys(keys: Key[]) {
       if (key !== "LUCK") delete state.taken[key as Characteristic];
     }
     save();
-    await toss(keys, () => keyDice(keys));
-    if (keys.includes("EDU")) await ageRolls();
+    // Education is thrown on its own, straight before the checks that build on it.
+    const rest = keys.filter((k) => k !== "EDU"), edu = keys.filter((k) => k === "EDU");
+    edu.forEach((k) => inAir.add(k));
+    if (rest.length) await toss(rest, () => keyDice(rest));
+    if (edu.length) { await toss(edu, () => keyDice(edu)); await ageRolls(); }
     $("live").textContent = keys.map((k) => `${NAMES[k]} ${finalValue(state, k)}`).join(", ");
   });
 }
@@ -306,7 +310,7 @@ function drawRoster() {
     if (s.id === state.id) open.setAttribute("aria-current", "true");
     open.onclick = () => {
       $<HTMLDialogElement>("saved").close();
-      if (s.id !== state.id) replacing(() => { state = s; save(); render(); scrollTo(0, 0); void warm(); });
+      if (s.id !== state.id) replacing(() => { state = s; save(); render(); skills.go("rolls"); scrollTo(0, 0); void warm(); });
     };
     drop.setAttribute("aria-label", `Delete ${s.name.trim() || "unnamed investigator"}`);
     drop.onclick = () => {

@@ -1,3 +1,4 @@
+import { ART, ART_BY } from "./art";
 import { JOB_GROUPS } from "./jobs";
 import { complete } from "./roster";
 import { finalValue, type Explanation, type State } from "./rules";
@@ -38,31 +39,39 @@ const SPLIT: Record<string, { each: string; eg: string }> = {
 };
 const splitText = (family: string) => `${family} is split up: each ${SPLIT[family].each} is a skill of its own, with its own points.`;
 
-type Tab = "pick" | Pool;
+type Tab = "rolls" | "pick" | Pool;
+const TABS = { rolls: "Rolls", pick: "Occupation", job: "Job skills", own: "Interests" } as const;
+const tabNames = Object.keys(TABS) as Tab[];
+/** The occupation's drawing. Decorative: its name is always beside it. */
+function drawing(job: string) {
+  const box = el("span", "art");
+  box.ariaHidden = "true";
+  box.innerHTML = `<svg viewBox="0 0 512 512">${ART[job]}</svg>`;
+  return box;
+}
 interface PickerOptions {
   title: string; intro: string; groups: { family: string | null; ids: string[] }[];
   chosen: (id: string) => boolean; pick: (id: string) => void; stay: boolean;
 }
 
 export class SkillsView {
-  private tab: Tab;
+  private tab: Tab = "rolls";
   private built = "";
   private rows: (() => void)[] = [];
-  private tabs: Record<Tab, HTMLButtonElement> = { pick: button("tab", ""), job: button("tab", ""), own: button("tab", "") };
+  private tabs = Object.fromEntries(tabNames.map((t) => [t, button("tab", "")])) as Record<Tab, HTMLButtonElement>;
+  private head = el("div", "tab-head");
   private intro = el("p", "tab-intro");
   private formulas = el("div", "chips");
   private list = el("div");
   private dialog = el("dialog", "picker");
 
-  constructor(private host: HTMLElement, private state: () => State, private changed: () => void, private tip: Tip, private busy: () => boolean) {
-    this.tab = state().occupation ? "job" : "pick";
-    const bar = el("div", "tabs");
-    bar.setAttribute("role", "tablist");
-    for (const tab of ["pick", "job", "own"] as const) {
+  constructor(private bar: HTMLElement, private rolls: HTMLElement, private host: HTMLElement, private state: () => State, private changed: () => void, private tip: Tip, private busy: () => boolean) {
+    for (const tab of tabNames) {
       const t = this.tabs[tab];
+      t.dataset.tab = tab;
       t.setAttribute("role", "tab");
       t.onclick = () => this.go(tab);
-      if (tab !== "pick") tip.hover(t, () => (this.ready() ? explainPool(state(), tab) : null));
+      if (tab === "job" || tab === "own") tip.hover(t, () => (this.ready() ? explainPool(state(), tab) : null));
       bar.append(t);
     }
     for (const f of FORMULAS) {
@@ -70,31 +79,40 @@ export class SkillsView {
       b.onclick = () => { state().formula = f; changed(); };
       this.formulas.append(b);
     }
-    host.append(bar, this.intro, this.formulas, this.list);
+    host.append(this.head, this.formulas, this.list);
     document.body.append(this.dialog);
   }
 
   private ready() { return complete(this.state()) && !this.busy(); }
 
-  private go(tab: Tab) {
+  go(tab: Tab) {
+    if (this.busy()) return; // dice are flying to slots on the rolls tab
     this.tab = tab;
+    this.tip.close();
     this.render();
-    // Tabs differ a lot in length; start each from its top.
-    if (this.host.getBoundingClientRect().top < 0) this.host.scrollIntoView();
+    // Tabs differ a lot in length; start each from its top, with the tab bar in place.
+    const top = this.bar.previousElementSibling!.getBoundingClientRect().bottom + scrollY;
+    if (scrollY > top) scrollTo(0, top);
   }
 
   render() {
     const s = this.state(), j = jobOf(s), ready = this.ready();
-    const title = { pick: "Occupation", job: "Job skills", own: "Interests" };
-    for (const tab of ["pick", "job", "own"] as const) {
-      const t = this.tabs[tab], left = tab === "pick" ? 0 : poolLeft(s, tab);
-      const value = tab === "pick" ? (s.occupation === CUSTOM ? "Your own" : s.occupation || "Choose")
+    for (const tab of tabNames) {
+      const t = this.tabs[tab], left = tab === "job" || tab === "own" ? poolLeft(s, tab) : 0;
+      const value = tab === "rolls" ? `Age ${s.age}` : tab === "pick" ? (s.occupation === CUSTOM ? "Your own" : s.occupation || "Choose")
         : !ready ? "Roll first" : tab === "job" && !j ? "None yet" : left < 0 ? `${-left} too many` : `${left} left`;
-      t.replaceChildren(el("span", "", title[tab]), el("b", left < 0 && ready ? "over" : "", value));
+      t.replaceChildren(el("span", "", TABS[tab]), el("b", left < 0 && ready ? "over" : "", value));
       t.ariaSelected = `${this.tab === tab}`;
     }
 
     const tab = this.tab;
+    document.body.dataset.tab = tab;
+    this.rolls.hidden = tab !== "rolls"; this.host.hidden = tab === "rolls";
+    if (tab === "rolls") return;
+    const words = el("div");
+    if (tab === "job" && j) words.append(el("h2", "", s.occupation === CUSTOM ? "Your own occupation" : s.occupation));
+    words.append(this.intro);
+    this.head.replaceChildren(...(tab === "job" && j ? [drawing(s.occupation)] : []), words);
     this.formulas.hidden = !(tab === "job" && s.occupation === CUSTOM);
     [...this.formulas.children].forEach((b, i) => { b.ariaPressed = `${FORMULAS[i] === s.formula}`; });
     const shown = ready ? s : { ...s, rolls: {} };
@@ -130,21 +148,28 @@ export class SkillsView {
       section.append(el("h3", "", title), grid);
       for (const [name, about] of Object.entries(jobs)) grid.append(this.jobCard(name, about));
       return section;
-    });
+    }).concat(this.credits());
+  }
+
+  private credits() {
+    const box = el("section", "credits"), link = (text: string, href: string) => Object.assign(el("a", "", text), { href, target: "_blank", rel: "noopener" });
+    box.append(`Drawings by ${ART_BY.join(", ").replace(/, (\w+)$/, " and $1")}, from `, link("game-icons.net", "https://game-icons.net"), ", ",
+      link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), ".");
+    return box;
   }
 
   private jobCard(name: string, about: string) {
-    const card = button("job-card", ""), head = el("span", "job-head"), points = el("b");
+    const card = button("job-card", ""), text = el("span", "job-text"), head = el("span", "job-head"), points = el("b");
     const job = jobNamed(this.state(), name)!;
     head.append(el("span", "job-name", name === CUSTOM ? "Something else" : name), points);
     card.dataset.job = name;
-    card.append(head, el("span", "", about));
-    if (name !== CUSTOM) card.append(el("small", "", `${skillsText(job)}. Credit Rating ${job.credit[0]} to ${job.credit[1]}.`));
+    card.append(drawing(name), text);
+    text.append(head, el("span", "", about));
+    if (name !== CUSTOM) text.append(el("small", "", `${skillsText(job)}. Credit Rating ${job.credit[0]} to ${job.credit[1]}.`));
     card.onclick = () => {
       if (this.state().occupation !== name) setOccupation(this.state(), name);
-      this.tab = "job";
       this.changed();
-      this.host.scrollIntoView();
+      this.go("job");
     };
     this.rows.push(() => {
       const s = this.state(), total = this.ready() ? poolTotal({ ...s, occupation: name }, "job") : null;

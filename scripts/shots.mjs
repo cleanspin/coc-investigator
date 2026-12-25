@@ -37,12 +37,12 @@ for (const c of cases.filter((c) => !only || c.name === only)) {
   await page.keyboard.press("Escape");
   const press = (sel) => page.$eval(sel, (e) => e.click());
   const snap = async (n) => { await wait(200); await page.screenshot({ path: `${out}/${c.name}-${n}.png` }); };
-  await page.$eval("#skills", (e) => e.scrollIntoView()); await snap("jobs");
+  await press('.tab[data-tab=pick]'); await snap("jobs");
   await press('[data-job="Private Investigator"]');
   for (const id of ["Credit Rating", "Law", "Disguise"]) for (let i = 0; i < 4; i++) await press(`[data-skill="${id}"] .more`);
   await snap("skills");
   await press('[data-slot="7"]'); await snap("any");
-  await press(".picker-foot button"); await press(".tab:nth-child(3)");
+  await press(".picker-foot button"); await press(".tab[data-tab=own]");
   await press('[data-slot="Science"]'); await press('[data-id="Science (Biology)"]'); await snap("science");
   await press(".picker-foot button"); await page.$eval('[data-slot="Science"]', (e) => e.scrollIntoView({ block: "center" })); await snap("interest");
   await page.$eval("#save", (b) => b.click()); await page.type("#name", "Ada Whateley");

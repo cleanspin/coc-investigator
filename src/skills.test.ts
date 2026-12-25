@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as R from "./rules";
+import { ART } from "./art";
 import { JOB_GROUPS } from "./jobs";
 import * as S from "./skills";
 
@@ -17,7 +18,8 @@ describe("occupations", () => {
     for (const slot of j.slots) for (const id of typeof slot === "string" ? [slot] : slot.from)
       expect(id.endsWith(":*") ? id.slice(0, -2) in S.FAMILIES : S.isSkill(id), id).toBe(true);
   });
-  it("are all described once", () => {
+  it("are all described once, each with a drawing", () => {
+    expect(Object.keys(ART).sort()).toEqual([...Object.keys(S.JOBS), S.CUSTOM].sort());
     expect(Object.values(JOB_GROUPS).flatMap((g) => Object.keys(g)).sort()).toEqual(Object.keys(S.JOBS).sort());
     expect(S.skillsText(S.JOBS.Professor)).toBe("Library Use, Another language, Language (Own), Psychology, Any skill (4)");
   });

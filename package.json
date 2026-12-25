@@ -17,6 +17,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "puppeteer-core": "^26.3.0",

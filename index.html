@@ -17,6 +17,9 @@
       <input id="name" type="text" aria-label="Investigator name" placeholder="Name" maxlength="40" autocomplete="off" spellcheck="false" />
     </header>
 
+    <div class="tabs" id="tabs" role="tablist" aria-label="Investigator sheet"></div>
+
+    <div id="rolls" role="tabpanel" aria-label="Rolls">
     <section class="grid" id="grid" aria-label="Characteristics"></section>
 
     <section class="age" aria-label="Age">
@@ -35,14 +38,15 @@
     </section>
 
     <section aria-label="Derived values"><div class="derived" id="derived"></div></section>
+    </div>
+
+    <div id="skills" role="tabpanel" aria-label="Occupation and skills"></div>
 
     <nav class="actions" aria-label="Actions">
       <button id="save" class="minor">Save</button>
       <button id="roll" class="major">Roll investigator</button>
       <button id="open" class="minor">Open</button>
     </nav>
-
-    <section id="skills" aria-label="Occupation and skills"></section>
   </main>
   <dialog id="saved" aria-labelledby="saved-title">
     <h2 id="saved-title">Saved investigators</h2>
