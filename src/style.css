@@ -199,7 +199,7 @@ button:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
 .value, .age-line output, .box b, .total, .tip-head b, .tab b { font-variant-numeric: lining-nums; }
 
 @media (max-width: 40rem) { .tab { padding-inline: 0.3rem; } .tab span { font-size: 0.75rem; } .tab b { font-size: 1rem; } .tab[data-tab="rolls"] { flex-grow: 0.75; } .tab[data-tab="pick"] { flex-grow: 1.8; } }
-@media (max-width: 23rem) { .actions { grid-template-columns: 4rem minmax(0, 1fr) 4rem; padding-inline: 0.75rem; } .major { padding: 0 0.5rem; } }
+@media (max-width: 23rem) { .tab b { font-size: 0.9375rem; } .tab[data-tab="rolls"] { flex-grow: 1; } .tab[data-tab="pick"] { flex-grow: 1.4; } .actions { grid-template-columns: 4rem minmax(0, 1fr) 4rem; padding-inline: 0.75rem; } .major { padding: 0 0.5rem; } }
 
 @media (min-width: 56rem) {
   .sheet { max-width: 72rem; padding: 2rem 2.5rem 6rem; gap: 1.25rem; }
