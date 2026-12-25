@@ -12,9 +12,9 @@ provider "github" {
 }
 
 variable "https_enforced" {
-  description = "GitHub only accepts true once DNS points at Pages and the certificate is issued."
+  description = "Leave unset until DNS points at Pages and the certificate exists; GitHub rejects even false before that."
   type        = bool
-  default     = false
+  default     = null
 }
 
 resource "github_repository" "app" {
