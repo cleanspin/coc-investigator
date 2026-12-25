@@ -1,0 +1,85 @@
+// Functional checks against a running copy: node scripts/behaviour.mjs <url>
+import assert from "node:assert/strict";
+import puppeteer from "puppeteer-core";
+const url = process.argv[2];
+const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome-stable", headless: true,
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(`${e}`));
+  await page.setViewport({ width: 390, height: 844, hasTouch: true });
+  const state = () => page.evaluate(() => JSON.parse(localStorage.investigator ?? "{}"));
+  const idle = () => page.waitForFunction(() => document.querySelector("#roll").textContent === "Roll investigator", { timeout: 15000 });
+  const drag = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); }, v);
+  const text = (sel) => page.$eval(sel, (e) => e.textContent);
+  await page.goto(url, { waitUntil: "networkidle0" });
+  await drag("#age", 55);
+
+  await page.click("#roll");
+  await page.waitForSelector("#tray.live");
+  await page.mouse.click(200, 300); // tap the table to skip
+  await idle();
+  const a = await state();
+  assert.equal(Object.keys(a.rolls).length, 9); assert.equal(a.checks.length, 3);
+  console.log("ok skip keeps every result");
+
+  assert.match(await text("#taking-left"), /10 points/);
+  await drag("#takers label:nth-child(1) input", 10);
+  assert.equal((await state()).taken.STR, 10); assert.match(await text("#taking-left"), /All/);
+  await drag("#takers label:nth-child(2) input", 5);
+  assert.equal((await state()).taken.DEX, 0);
+  console.log("ok deductions cannot exceed the age total");
+
+  await page.click(".cell:nth-child(3)"); await idle();
+  const b = await state();
+  assert.deepEqual(b.rolls.STR, a.rolls.STR); assert.equal(b.checks.length, 3);
+  await page.click("#undo");
+  assert.deepEqual((await state()).rolls, a.rolls);
+  console.log("ok single reroll and undo");
+
+  // The fixed action bar can cover a target that is technically in the viewport.
+  const centre = async (sel) => {
+    await page.$eval(sel, (e) => { if (!e.closest("#tip")) e.scrollIntoView({ block: "center" }); });
+    await new Promise((r) => setTimeout(r, 150));
+  };
+  const amounts = () => page.$$eval("#tip li b", (all) => all.map((b) => b.textContent));
+  await page.mouse.move(5, 5); await page.hover(".cell:nth-child(6)"); await page.waitForSelector("#tip:not([hidden])");
+  assert.equal((await amounts()).length, 4); // the roll and three EDU checks
+  await centre(".box:nth-child(1)"); await page.hover(".box:nth-child(1)");
+  await page.waitForFunction(() => document.querySelector(".tip-head").textContent.startsWith("Hit points"));
+  assert.equal((await amounts())[2], "÷10");
+  await page.mouse.move(5, 5); await page.waitForSelector("#tip[hidden]");
+  console.log("ok hover explains a value");
+
+  const still = await state();
+  const tap = async (sel) => { await centre(sel); await (await page.$(sel)).tap(); };
+  await tap(".cell:nth-child(1)");
+  await page.waitForSelector("#tip.pinned:not([hidden])");
+  assert.deepEqual(await state(), still);
+  await tap("#tip button"); await page.waitForSelector("#tray.live"); await idle();
+  assert.deepEqual((await state()).rolls.DEX, still.rolls.DEX);
+  await tap(".box:nth-child(2)"); await page.waitForSelector("#tip.pinned:not([hidden])");
+  await page.touchscreen.tap(4, 400); await page.waitForSelector("#tip[hidden]");
+  console.log("ok one tap explains without rolling, and the tip can roll again");
+
+  await drag("#age", 18);
+  assert.equal(await text("#age-roll"), "Roll second Luck");
+  await page.click("#age-roll"); await idle();
+  assert.equal((await state()).luck2.length, 3);
+  await drag("#age", 30);
+  assert.equal(await text("#age-roll"), "Roll 1 EDU check");
+  console.log("ok age change asks for the right rolls");
+
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then((r) => !!r.active));
+  await page.reload({ waitUntil: "networkidle0" });
+  await page.setOfflineMode(true);
+  const before = await state();
+  await page.reload({ waitUntil: "load" });
+  assert.deepEqual(await state(), before);
+  await page.click("#roll"); await page.waitForSelector("#tray.live", { timeout: 8000 }); await idle();
+  assert.notDeepEqual((await state()).rolls, before.rolls);
+  console.log("ok reload and 3D roll while offline");
+  assert.deepEqual(errors, []);
+} finally { await browser.close(); }

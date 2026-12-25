@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Investigator: Call of Cthulhu 7e roller</title>
+  <meta name="description" content="Roll a Call of Cthulhu 7th edition investigator: characteristics, Luck, age effects and derived values, with 3D dice." />
+  <meta name="theme-color" content="#d3dfd0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#10201c" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+</head>
+<body>
+  <main class="sheet">
+    <header class="who">
+      <h1>Investigator</h1>
+      <input id="name" type="text" aria-label="Investigator name" placeholder="Name" maxlength="40" autocomplete="off" spellcheck="false" />
+      <p class="edition">Call of Cthulhu, 7th edition</p>
+    </header>
+
+    <section class="grid" id="grid" aria-label="Characteristics"></section>
+
+    <section class="age" aria-label="Age">
+      <div class="age-line">
+        <label for="age">Age</label>
+        <input id="age" type="range" min="15" max="89" />
+        <output id="age-out" for="age"></output>
+      </div>
+      <p id="age-effect"></p>
+      <button id="age-roll" class="minor" hidden></button>
+      <ul id="checks" aria-label="EDU improvement checks"></ul>
+      <div id="taking" hidden>
+        <p id="taking-left"></p>
+        <div id="takers"></div>
+      </div>
+    </section>
+
+    <section aria-label="Derived values"><div class="derived" id="derived"></div></section>
+
+    <section class="points" aria-label="Skill points">
+      <div>
+        <label for="occupation">Occupation points</label>
+        <select id="occupation"></select>
+        <button type="button" class="total" id="occupation-points" aria-label="Occupation points"></button>
+      </div>
+      <div><span>Personal interest points</span><span class="how">INT×2</span><button type="button" class="total" id="interest-points" aria-label="Personal interest points"></button></div>
+    </section>
+
+    <nav class="actions" aria-label="Actions">
+      <button id="undo" class="minor">Undo</button>
+      <button id="roll" class="major">Roll investigator</button>
+      <button id="copy" class="minor">Copy</button>
+    </nav>
+  </main>
+  <canvas id="tray" aria-hidden="true"></canvas>
+  <p id="live" class="sr" aria-live="polite"></p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

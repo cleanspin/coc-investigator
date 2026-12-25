@@ -1,0 +1,8 @@
+node_modules
+dist
+*.zip
+.env*
+.envrc
+.terraform
+*.tfstate*
+*.tfvars

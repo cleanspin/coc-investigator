@@ -1,0 +1,331 @@
+import "./style.css";
+import type { ThrownDie, Tray } from "./dice/tray";
+import { Tip } from "./tip";
+import {
+  bracketFor, checksDue, CHARACTERISTICS, cryptoDie, derived, DERIVED_NAMES, diceCount, emptyState, explain, finalValue, formula, KEYS,
+  leftToTake, luckDue, minus, MAX_AGE, MIN_AGE, NAMES, OCCUPATIONS, rollChecks, rollDice, rolled, score,
+  type Characteristic, type Explained, type Explanation, type Key, type Occupation, type State,
+} from "./rules";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") =>
+  Object.assign(document.createElement(tag), { className, textContent: text });
+
+// ---------- state ----------
+const STORE = "investigator";
+let state = load();
+const past: string[] = [];
+let busy = false;
+/** Groups whose dice are still in the air; their values stay blank until they land. */
+const inAir = new Set<string>();
+
+function load(): State {
+  try {
+    const saved = { ...emptyState(), ...JSON.parse(localStorage.getItem(STORE) ?? "{}") } as State;
+    saved.age = Math.min(MAX_AGE, Math.max(MIN_AGE, Math.round(Number(saved.age)) || 28));
+    if (!(saved.occupation in OCCUPATIONS)) saved.occupation = "EDU";
+    derived(saved); // throws if the saved shape is unusable
+    return saved;
+  } catch { return emptyState(); }
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private mode: play on */ } }
+function remember() { past.push(JSON.stringify(state)); if (past.length > 30) past.shift(); }
+
+// ---------- 2D dice, the resting form of the 3D ones ----------
+const PIPS = ["", "4", "26", "246", "0268", "02468", "035268"];
+function dieMark(value: number | null, look: ThrownDie["look"] = "d6") {
+  const i = el("i", `die ${look}`);
+  if (value === null) return i;
+  if (look === "d6") {
+    const dots = [...PIPS[value]].map((n) => `<circle cx="${5 + (+n % 3) * 5}" cy="${5 + Math.floor(+n / 3) * 5}" r="1.75"/>`).join("");
+    i.innerHTML = `<svg viewBox="0 0 20 20">${dots}</svg>`;
+  } else i.textContent = look === "tens" ? `${value}0` : `${value}`;
+  return i;
+}
+
+// ---------- explanations ----------
+const tip = new Tip((e: Explanation) => {
+  const head = el("p", "tip-head"), list = el("ul");
+  head.append(el("span", "", e.title), el("b", "", e.total));
+  for (const line of e.lines) {
+    const li = el("li"), what = el("span", "tip-what");
+    if (line.dice) what.append(...line.dice.map((n) => dieMark(n)));
+    what.append(line.label);
+    li.append(el("b", "", line.amount), what);
+    list.append(li);
+  }
+  return [head, list, ...(e.note ? [el("p", "tip-note", e.note)] : [])];
+});
+/** Nothing to explain while dice are in the air. */
+const why = (what: Explained) => () => (busy ? null : explain(state, what));
+
+// ---------- static parts ----------
+const cells = new Map(KEYS.map((key) => {
+  const cell = el("button", "cell");
+  cell.type = "button";
+  const label = el("span", "label", NAMES[key]);
+  const value = el("span", "value"), parts = el("span", "parts"), dice = el("span", "dice");
+  cell.append(label, value, parts, dice);
+  tip.attach(cell, why(key), { label: "Roll again", run: () => void rollKeys([key]) });
+  $("grid").append(cell);
+  return [key, { cell, value, parts, dice }] as const;
+}));
+
+const DERIVED = Object.keys(DERIVED_NAMES) as (keyof typeof DERIVED_NAMES)[];
+const derivedOut = new Map(DERIVED.map((key) => {
+  const box = el("button", "box"), value = el("b");
+  box.type = "button";
+  box.append(el("span", "", DERIVED_NAMES[key]), value);
+  tip.attach(box, why(key));
+  $("derived").append(box);
+  return [key, value] as const;
+}));
+tip.attach($("occupation-points"), why("occupation"));
+tip.attach($("interest-points"), why("interest"));
+
+for (const [key, text] of Object.entries(OCCUPATIONS)) $("occupation").append(new Option(text, key));
+
+const takers = new Map(CHARACTERISTICS.filter((k) => ["STR", "CON", "DEX", "SIZ"].includes(k)).map((key) => {
+  const row = el("label", "taker"), input = el("input"), out = el("output");
+  Object.assign(input, { type: "range", min: "0", step: "5" });
+  input.oninput = () => {
+    const others = leftToTake(state) + (state.taken[key] ?? 0);
+    state.taken[key] = Math.min(+input.value, others);
+    save(); render();
+  };
+  row.append(el("span", "", key), input, out);
+  $("takers").append(row);
+  return [key, { row, input, out }] as const;
+}));
+
+// ---------- render ----------
+const hiddenKey = (k: Key) => inAir.has(k) || (k === "EDU" && [...inAir].some((g) => g.startsWith("gain")));
+
+function ageEffect() {
+  const b = bracketFor(state.age), out: string[] = [];
+  if (b.checks) out.push(`${b.checks} EDU check${b.checks > 1 ? "s" : ""}`);
+  if (b.edu) out.push(`EDU −${b.edu}`);
+  if (b.deduct) out.push(`−${b.deduct} from ${b.pool.join(", ").replace(/, (\w+)$/, " or $1")}`);
+  if (b.app) out.push(`APP −${b.app}`);
+  if (b.move) out.push(`Move −${b.move}`);
+  if (b.bestLuck) out.push("best of two Luck rolls");
+  return out.join(", ");
+}
+
+function renderDice(key: Key) {
+  const box = cells.get(key)!.dice, first = state.rolls[key], flying = inAir.has(key);
+  const row = (dice: number[] | undefined | null, worse: boolean) => {
+    const r = el("span", worse ? "row worse" : "row");
+    for (let i = 0; i < diceCount(key); i++) r.append(dieMark(dice && !flying ? dice[i] : null));
+    return r;
+  };
+  const rows = [row(first, false)];
+  if (key === "LUCK" && first && state.luck2 && bracketFor(state.age).bestLuck) {
+    const second = score(key, state.luck2) > score(key, first);
+    rows[0].classList.toggle("worse", second && !flying);
+    rows.push(row(state.luck2, !second && !flying));
+  }
+  box.replaceChildren(...rows);
+}
+
+function render() {
+  const b = bracketFor(state.age);
+  for (const key of KEYS) {
+    const c = cells.get(key)!, v = hiddenKey(key) ? null : finalValue(state, key), raw = rolled(state, key);
+    c.value.textContent = v === null ? "" : `${v}`;
+    c.cell.classList.toggle("blank", v === null);
+    const changed = v !== null && key !== "LUCK" && raw !== v;
+    c.parts.replaceChildren(...(v === null ? [document.createTextNode(formula(key))]
+      : key === "LUCK" ? [] : [el("span", "", `½ ${Math.floor(v / 2)}`), el("span", "", `⅕ ${Math.floor(v / 5)}`), ...(changed ? [el("s", "", `${raw}`)] : [])]));
+    c.cell.setAttribute("aria-label", v === null ? `Roll ${NAMES[key]}, ${formula(key)}`
+      : `${NAMES[key]} ${v}${changed ? `, rolled ${raw}` : ""}. Roll again`);
+    renderDice(key);
+  }
+
+  $<HTMLInputElement>("age").value = `${state.age}`;
+  $("age-out").textContent = `${state.age}`;
+  $("age-effect").textContent = ageEffect();
+  const due = checksDue(state), luck = luckDue(state);
+  $("age-roll").hidden = busy || !(due || luck);
+  $("age-roll").textContent = due ? `Roll ${due} EDU check${due > 1 ? "s" : ""}` : "Roll second Luck";
+
+  $("checks").replaceChildren(...state.checks.map((c, i) => {
+    const li = el("li"), flying = inAir.has(`check${i}`), gaining = inAir.has(`gain${i}`);
+    const pair = el("span", "pair");
+    pair.append(dieMark(flying ? null : Math.floor(c.roll / 10) % 10, "tens"), dieMark(flying ? null : c.roll % 10, "d10"));
+    li.append(pair);
+    if (!flying) li.append(el("span", "", c.gain === null ? `${c.roll}, not over ${c.against}` : `${c.roll} beats ${c.against}`));
+    if (c.gain !== null && !flying) {
+      li.append(dieMark(gaining ? null : c.gain % 10, "d10"));
+      if (!gaining) li.append(el("strong", "", `+${c.gain}`));
+    }
+    return li;
+  }));
+
+  const poolRolled = b.deduct > 0 && b.pool.every((k) => state.rolls[k] && !inAir.has(k));
+  $("taking").hidden = !poolRolled;
+  if (poolRolled) {
+    const left = leftToTake(state);
+    $("taking-left").textContent = left ? `${left} point${left > 1 ? "s" : ""} still to take off` : "All points taken off";
+    $("taking-left").classList.toggle("due", left > 0);
+    for (const [key, t] of takers) {
+      t.row.hidden = !b.pool.includes(key);
+      const n = state.taken[key] ?? 0;
+      t.input.max = `${Math.min(b.deduct, rolled(state, key) ?? 0)}`;
+      t.input.value = `${n}`;
+      t.out.textContent = n ? `−${n}` : "0";
+    }
+  }
+
+  const d = derived(state), flying = inAir.size > 0;
+  const show = (v: number | string | null) => (v === null || flying ? "" : typeof v === "number" ? minus(v) : v);
+  for (const key of DERIVED) derivedOut.get(key)!.textContent = show(d[key]);
+  $<HTMLSelectElement>("occupation").value = state.occupation;
+  $("occupation-points").textContent = show(d.occupation);
+  $("interest-points").textContent = show(d.interest);
+  $("occupation-points").setAttribute("aria-label", `Occupation points ${show(d.occupation)}`);
+  $("interest-points").setAttribute("aria-label", `Personal interest points ${show(d.interest)}`);
+
+  $<HTMLButtonElement>("undo").disabled = busy || past.length === 0;
+  $<HTMLButtonElement>("copy").disabled = busy || KEYS.some((k) => !state.rolls[k]);
+  $("roll").textContent = busy ? "Skip" : "Roll investigator";
+}
+
+// ---------- rolling ----------
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let tray: Promise<Tray | null> | null = null;
+let skipping = false;
+function getTray() {
+  return (tray ??= (async () => {
+    try {
+      const { Tray } = await import("./dice/tray");
+      await document.fonts.load('600 40px "Libre Franklin Variable"', "0123456789");
+      return new Tray($<HTMLCanvasElement>("tray"), matchMedia("(prefers-color-scheme: dark)"));
+    } catch (error) {
+      console.warn("3D dice unavailable, showing results directly", error);
+      return null;
+    }
+  })());
+}
+const allDice = () => KEYS.reduce((n, k) => n + diceCount(k), 0) + (bracketFor(state.age).bestLuck ? diceCount("LUCK") : 0);
+const warm = async () => { if (!calm.matches) (await getTray())?.warm(allDice()); };
+
+/** Throws dice for values already in `state`; the slots must exist before the throw. */
+async function toss(groups: string[], dice: () => ThrownDie[]) {
+  groups.forEach((g) => inAir.add(g));
+  render();
+  const land = (g: string) => { inAir.delete(g); render(); };
+  const t = calm.matches || skipping ? null : await getTray();
+  try {
+    // Skip may have been pressed while the dice were loading.
+    if (t && !skipping) await t.throw(dice(), land);
+  } finally { groups.forEach((g) => inAir.delete(g)); render(); }
+}
+
+const slots = (parent: Element, selector: string) => [...parent.querySelectorAll<HTMLElement>(selector)];
+
+function keyDice(keys: Key[]): ThrownDie[] {
+  return keys.flatMap((key) => {
+    const faces = [...state.rolls[key]!, ...(key === "LUCK" && bracketFor(state.age).bestLuck ? state.luck2 ?? [] : [])];
+    const at = slots(cells.get(key)!.dice, ".die");
+    return faces.map((face, i): ThrownDie => ({ look: "d6", face, slot: at[i], group: key }));
+  });
+}
+
+async function ageRolls() {
+  if (luckDue(state)) {
+    state.luck2 = rollDice("LUCK", cryptoDie);
+    save();
+    await toss(["LUCK"], () => keyDice(["LUCK"]));
+  }
+  const due = checksDue(state);
+  if (!due) return;
+  // Points age removes from EDU never coincide with checks, so this is the value to beat.
+  state.checks = rollChecks(finalValue({ ...state, checks: [] }, "EDU")!, due, cryptoDie);
+  save();
+  const gains = state.checks.flatMap((c, i) => (c.gain === null ? [] : [i]));
+  gains.forEach((i) => inAir.add(`gain${i}`));
+  const row = (i: number) => $("checks").children[i];
+  await toss(state.checks.map((_, i) => `check${i}`), () => state.checks.flatMap((c, i): ThrownDie[] => {
+    const [tens, ones] = slots(row(i), ".pair .die");
+    return [{ look: "tens", face: Math.floor(c.roll / 10) % 10, slot: tens, group: `check${i}` },
+      { look: "d10", face: c.roll % 10, slot: ones, group: `check${i}` }];
+  }));
+  if (gains.length) await toss(gains.map((i) => `gain${i}`), () => gains.map((i): ThrownDie =>
+    ({ look: "d10", face: state.checks[i].gain! % 10, slot: slots(row(i), ":scope > .die")[0], group: `gain${i}` })));
+}
+
+async function run(work: () => Promise<void>) {
+  if (busy) return skip();
+  busy = true; skipping = false;
+  tip.close();
+  try { await work(); } finally {
+    busy = false; skipping = false; inAir.clear();
+    save(); render(); void warm();
+  }
+}
+async function skip() {
+  skipping = true;
+  if (tray) (await tray)?.skip();
+}
+
+function rollKeys(keys: Key[]) {
+  return run(async () => {
+    remember();
+    for (const key of keys) {
+      state.rolls[key] = rollDice(key, cryptoDie);
+      if (key === "EDU") state.checks = [];
+      if (key === "LUCK") state.luck2 = bracketFor(state.age).bestLuck ? rollDice(key, cryptoDie) : null;
+      if (key !== "LUCK") delete state.taken[key as Characteristic];
+    }
+    save();
+    await toss(keys, () => keyDice(keys));
+    if (keys.includes("EDU")) await ageRolls();
+    $("live").textContent = keys.map((k) => `${NAMES[k]} ${finalValue(state, k)}`).join(", ");
+  });
+}
+
+// ---------- events ----------
+$("roll").onclick = () => rollKeys([...KEYS]);
+$("age-roll").onclick = () => run(async () => { remember(); await ageRolls(); });
+$("tray").onclick = () => skip();
+$("undo").onclick = () => { const last = past.pop(); if (last) { state = JSON.parse(last); $<HTMLInputElement>("name").value = state.name; save(); render(); } };
+
+let ageBefore: string | null = null;
+$<HTMLInputElement>("age").oninput = (e) => {
+  if (busy) { void skip(); render(); return; }
+  ageBefore ??= JSON.stringify(state);
+  const age = +(e.target as HTMLInputElement).value;
+  if (bracketFor(age) !== bracketFor(state.age)) { state.checks = []; state.taken = {}; }
+  state.age = age;
+  save(); render();
+};
+$("age").onchange = () => { if (ageBefore) past.push(ageBefore); ageBefore = null; render(); void warm(); };
+$<HTMLInputElement>("name").value = state.name;
+$<HTMLInputElement>("name").oninput = (e) => { state.name = (e.target as HTMLInputElement).value; save(); };
+$<HTMLSelectElement>("occupation").onchange = (e) => { state.occupation = (e.target as HTMLSelectElement).value as Occupation; save(); render(); };
+
+function summary() {
+  const d = derived(state), v = (k: Key) => finalValue(state, k);
+  return [
+    `${state.name.trim() || "Investigator"}, age ${state.age}`,
+    KEYS.map((k) => `${k === "LUCK" ? "Luck" : k} ${v(k)}`).join("  "),
+    `HP ${d.hp}  MP ${d.mp}  SAN ${d.san}  Move ${d.move}  Damage bonus ${d.bonus}  Build ${minus(d.build!)}`,
+    `Occupation points ${d.occupation} (${OCCUPATIONS[state.occupation]})  Personal interest ${d.interest}`,
+    ...(leftToTake(state) ? [`Age still takes ${leftToTake(state)} from ${bracketFor(state.age).pool.join("/")}`] : []),
+    ...(checksDue(state) ? [`EDU checks still to roll: ${checksDue(state)}`] : []),
+  ].join("\n");
+}
+$("copy").onclick = async () => {
+  let said = "Copied";
+  try { await navigator.clipboard.writeText(summary()); } catch { said = "Not allowed"; }
+  $("copy").textContent = said;
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 1400);
+};
+
+let resized = 0;
+addEventListener("resize", () => { clearTimeout(resized); resized = window.setTimeout(warm, 300); });
+
+render();
+// Load the 3D dice once the sheet is on screen, so the first throw is instant too.
+setTimeout(warm, 60);
