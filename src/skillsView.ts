@@ -1,4 +1,4 @@
-import { ART, ART_BY } from "./art";
+import { ART } from "./art";
 import { JOB_GROUPS } from "./jobs";
 import { complete } from "./roster";
 import { finalValue, type Explanation, type State } from "./rules";
@@ -148,14 +148,7 @@ export class SkillsView {
       section.append(el("h3", "", title), grid);
       for (const [name, about] of Object.entries(jobs)) grid.append(this.jobCard(name, about));
       return section;
-    }).concat(this.credits());
-  }
-
-  private credits() {
-    const box = el("section", "credits"), link = (text: string, href: string) => Object.assign(el("a", "", text), { href, target: "_blank", rel: "noopener" });
-    box.append(`Drawings by ${ART_BY.join(", ").replace(/, (\w+)$/, " and $1")}, from `, link("game-icons.net", "https://game-icons.net"), ", ",
-      link("CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/"), ".");
-    return box;
+    });
   }
 
   private jobCard(name: string, about: string) {

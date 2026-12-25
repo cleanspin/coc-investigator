@@ -30,5 +30,6 @@ DNS for compassrosesystems.com is managed by hand at Hostinger. This app needs o
 
 ## Credits
 
-Occupation drawings are from [game-icons.net](https://game-icons.net), licensed
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). `scripts/art.mjs` picks them and records who drew them.
+Occupation drawings are by Delapouite, Lorc, Quoting and Skoll, from
+[game-icons.net](https://game-icons.net), licensed
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). `scripts/art.mjs` picks them and prints who drew them.
