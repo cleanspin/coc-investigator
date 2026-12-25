@@ -267,7 +267,7 @@ export class SkillsView {
       const s = this.state(), n = now(), [low, high] = jobOf(s)?.credit ?? [0, 0];
       input.value = `${n}`;
       input.classList.toggle("zero", !n);
-      less.disabled = !n;
+      less.disabled = n <= (id === CREDIT ? low : 0);
       more.disabled = poolLeft(s, pool) <= 0 || (id === CREDIT && n >= high);
       total.textContent = `${skillTotal(s, id)}`;
       total.ariaLabel = `${id} ${skillTotal(s, id)}`;

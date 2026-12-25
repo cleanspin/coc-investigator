@@ -1,5 +1,5 @@
 import { bracketFor, derived, emptyState, KEYS, MAX_AGE, MIN_AGE, type State } from "./rules";
-import { CUSTOM, JOBS } from "./skills";
+import { CUSTOM, fillCredit, JOBS } from "./skills";
 
 const CURRENT = "investigator", SAVED = "investigators";
 
@@ -14,6 +14,7 @@ function revive(raw: Partial<State>): State {
   s.points = { job: s.occupation ? counts(raw.points?.job) : {}, own: counts(raw.points?.own) };
   s.checks = s.checks.slice(0, bracketFor(s.age).checks);
   derived(s); // throws if the shape is unusable
+  if (complete(s)) fillCredit(s);
   return s;
 }
 function read<T>(key: string, fallback: T): T {

@@ -7,7 +7,7 @@ import {
   leftToTake, luckDue, minus, NAMES, rollChecks, rollDice, rolled, score,
   type Characteristic, type Explained, type Explanation, type Key,
 } from "./rules";
-import { spent } from "./skills";
+import { fillCredit, spent } from "./skills";
 import { SkillsView } from "./skillsView";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -247,6 +247,7 @@ async function run(work: () => Promise<void>) {
   tip.close();
   try { await work(); } finally {
     busy = false; skipping = false; inAir.clear();
+    if (complete(state)) fillCredit(state);
     save(); render(); void warm();
   }
 }

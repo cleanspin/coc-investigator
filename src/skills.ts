@@ -134,15 +134,24 @@ export function poolTotal(s: State, pool: Pool): number | null {
 }
 /** Negative if a reroll shrank the pool below what is already spent. */
 export const poolLeft = (s: State, pool: Pool) => (poolTotal(s, pool) ?? 0) - sum(s.points[pool]);
-export const spent = (s: State) => sum(s.points.job) + sum(s.points.own) > 0;
+/** Whether the player spent anything, beyond the Credit Rating filled in for them. */
+export const spent = (s: State) => sum(s.points.job) + sum(s.points.own) > Math.min(s.points.job[CREDIT] ?? 0, jobOf(s)?.credit[0] ?? 0);
 export const skillTotal = (s: State, id: string) => (baseOf(s, id) ?? 0) + (s.points.job[id] ?? 0) + (s.points.own[id] ?? 0);
 
-/** Never spends more than is left, or more Credit Rating than the occupation allows. */
+/** Never spends more than is left, and keeps Credit Rating within the occupation's range. */
 export function setPoints(s: State, pool: Pool, id: string, wanted: number) {
   const now = s.points[pool][id] ?? 0;
   let n = Math.max(0, Math.min(Math.floor(wanted) || 0, now + Math.max(0, poolLeft(s, pool))));
-  if (id === CREDIT) n = Math.min(n, jobOf(s)?.credit[1] ?? 0);
+  if (id === CREDIT) {
+    const [low, high] = jobOf(s)?.credit ?? [0, 0];
+    n = Math.min(Math.max(n, Math.min(low, now + Math.max(0, poolLeft(s, pool)))), high);
+  }
   if (n) s.points[pool][id] = n; else delete s.points[pool][id];
+}
+
+/** The rules require the minimum Credit Rating, so it is spent as soon as there are points. */
+export function fillCredit(s: State) {
+  if (poolTotal(s, "job") !== null) setPoints(s, "job", CREDIT, s.points.job[CREDIT] ?? 0);
 }
 
 /** Changing a choice carries its points over to the new skill. */
@@ -154,11 +163,12 @@ export function setPick(s: State, index: number, id: string) {
 
 /** Points in skills the new occupation shares stay; the rest go back to the pool. */
 export function setOccupation(s: State, name: string) {
+  // A Credit Rating still at the old minimum was never the player's choice.
+  if (s.points.job[CREDIT] === jobOf(s)?.credit[0]) delete s.points.job[CREDIT];
   s.occupation = name; s.picks = [];
   const j = jobOf(s), keep = new Set(slotSkills(s));
   for (const id of Object.keys(s.points.job)) if (id !== CREDIT && !keep.has(id)) delete s.points.job[id];
-  if (s.points.job[CREDIT]) setPoints(s, "job", CREDIT, s.points.job[CREDIT]);
-  if (!j) s.points.job = {};
+  if (j) fillCredit(s); else s.points.job = {};
 }
 
 export function addSpeciality(s: State, family: string, name: string): string | null {

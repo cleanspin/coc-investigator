@@ -38,7 +38,7 @@ describe("points", () => {
   it("never overspends and respects Credit Rating", () => {
     const s = make("Professor");
     S.setPoints(s, "job", S.CREDIT, 500); expect(s.points.job[S.CREDIT]).toBe(70);
-    S.setPoints(s, "job", "Psychology", 500); expect(s.points.job.Psychology).toBe(210);
+    S.setPoints(s, "job", "Psychology", 500); expect(s.points.job.Psychology).toBe(210); // 280 less Credit Rating
     expect(S.poolLeft(s, "job")).toBe(0);
     S.setPoints(s, "job", "Psychology", -5); expect(s.points.job.Psychology).toBeUndefined();
     S.setPoints(s, "job", "Psychology", NaN); expect(s.points.job.Psychology).toBeUndefined();
@@ -53,8 +53,18 @@ describe("points", () => {
   it("moves points with a changed choice and hides used skills", () => {
     const s = make("Professor");
     S.setPick(s, 4, "Occult"); S.setPoints(s, "job", "Occult", 30); S.setPick(s, 4, "History");
-    expect(s.points.job).toEqual({ History: 30 });
+    expect(s.points.job).toEqual({ History: 30, [S.CREDIT]: 20 });
     expect(S.choices(s, 5).flatMap((g) => g.ids)).not.toContain("History");
+  });
+  it("fills in the minimum Credit Rating and will not go below it", () => {
+    const s = make("Professor");
+    expect(s.points.job).toEqual({ [S.CREDIT]: 20 }); expect(S.spent(s)).toBe(false);
+    S.setPoints(s, "job", S.CREDIT, 0); expect(s.points.job[S.CREDIT]).toBe(20);
+    S.setPoints(s, "job", S.CREDIT, 25); expect(S.spent(s)).toBe(true);
+    S.setOccupation(s, "Lawyer"); expect(s.points.job[S.CREDIT]).toBe(30);
+    S.setOccupation(s, "Journalist"); expect(s.points.job[S.CREDIT]).toBe(9);
+    S.setOccupation(s, "Drifter"); expect(s.points.job).toEqual({});
+    const blank = { ...R.emptyState() }; S.setOccupation(blank, "Lawyer"); expect(blank.points.job).toEqual({});
   });
   it("returns points a new occupation cannot hold", () => {
     const s = make("Professor");

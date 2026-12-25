@@ -78,12 +78,13 @@ try {
   await centre('[data-job="Professor"]'); await tap('[data-job="Professor"]');
   const edu = Number(await text(".cell:nth-child(6) .value"));
   assert.match(await text(".tab-intro"), new RegExp(`EDU ${edu} ×4`));
+  assert.equal(await text('[data-skill="Credit Rating"] .total'), "20"); // the minimum, already spent
   await press('[data-skill="Library Use"] .more'); // starts at 20
   assert.equal(await text('[data-skill="Library Use"] .total'), "25");
   await press('[data-slot="4"]'); await tap('.picker [data-id="Occult"]');
   await page.$eval('[data-skill="Occult"] input', (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
-  assert.deepEqual((await state()).points.job, { "Library Use": 5, Occult: 37 });
-  assert.equal(await text(".tab:nth-child(2) b"), `${edu * 4 - 42} left`);
+  assert.deepEqual((await state()).points.job, { "Credit Rating": 20, "Library Use": 5, Occult: 37 });
+  assert.equal(await text(".tab:nth-child(2) b"), `${edu * 4 - 62} left`);
   await press('[data-slot="5"]');
   await page.type('[data-other="Science"]', "alchemy"); await page.keyboard.press("Enter");
   await page.waitForSelector(".picker:not([open])");
@@ -106,6 +107,10 @@ try {
   await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
   const next = await state();
   assert.equal(next.id, null); assert.equal(next.name, ""); assert.notDeepEqual(next.rolls, kept.rolls);
+  // An occupation picked on a fresh sheet has its minimum too, and rolling over just that asks nothing.
+  await press('.tab:nth-child(1)'); await press('[data-job="Lawyer"]');
+  await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
+  assert.deepEqual((await state()).points.job, { "Credit Rating": 30 });
   await page.click("#open"); await page.click("#roster .pick");
   assert.deepEqual(await state(), kept);
   await page.click("#open"); await page.click("#roster .minor"); await page.click("#roster .minor");
