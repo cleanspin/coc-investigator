@@ -27,9 +27,14 @@ for (const c of cases.filter((c) => !only || c.name === only)) {
     if (!busy && ++idle) break;
     await page.screenshot({ path: `${out}/${c.name}-${n++}.png` });
   }
+  await page.$$eval(".taker:not([hidden]) .step:first-child", (all) => all[0]?.click()); // no harm when age takes nothing
+  await page.$eval("#age", (e) => e.scrollIntoView({ block: "center" })); await wait(200);
+  await page.screenshot({ path: `${out}/${c.name}-age.png` });
+  await page.evaluate(() => scrollTo(0, 0)); await wait(200);
   await page.screenshot({ path: `${out}/${c.name}-end.png` });
   for (const [i, sel] of [".cell:nth-child(6)", ".box:nth-child(5)"].entries()) {
     const target = await page.$(sel);
+    await target.evaluate((e) => e.scrollIntoView({ block: "center" })); await wait(200); // clear of the fixed bar
     if (c.w < 800) await target.tap(); else await target.hover();
     await wait(300);
     await page.screenshot({ path: `${out}/${c.name}-tip${i}.png` });

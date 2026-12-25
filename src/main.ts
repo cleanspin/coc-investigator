@@ -2,16 +2,17 @@ import "./style.css";
 import "./paper.css";
 import { drawPaper } from "./paper";
 import type { ThrownDie, Tray } from "./dice/tray";
+import { Dial } from "./dial";
 import { Tip } from "./tip";
 import { complete, loadCurrent, remove, saved, store } from "./roster";
 import {
-  bracketFor, checksDue, CHARACTERISTICS, cryptoDie, derived, DERIVED_NAMES, diceCount, emptyState, explain, finalValue, formula, KEYS,
-  leftToTake, luckDue, minus, NAMES, rollChecks, rollDice, rolled, score,
+  bracketFor, BRACKETS, checksDue, cryptoDie, derived, DERIVED_NAMES, diceCount, emptyState, explain, finalValue, formula, KEYS,
+  leftToTake, luckDue, MAX_AGE, MIN_AGE, minus, NAMES, rollChecks, rollDice, rolled, score,
   type Characteristic, type Explained, type Explanation, type Key,
 } from "./rules";
 import { fillCredit, spent } from "./skills";
 import { unfinished } from "./sheet";
-import { drawing, SkillsView } from "./skillsView";
+import { drawing, holdable, SkillsView } from "./skillsView";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") =>
@@ -75,18 +76,35 @@ const derivedOut = new Map(DERIVED.map((key) => {
 }));
 const skills = new SkillsView($("tabs"), $("rolls"), $("skills"), () => state, () => { save(); render(); }, tip, () => busy);
 
-const takers = new Map(CHARACTERISTICS.filter((k) => ["STR", "CON", "DEX", "SIZ"].includes(k)).map((key) => {
-  const row = el("label", "taker"), input = el("input"), out = el("output");
-  Object.assign(input, { type: "range", min: "0", step: "5" });
-  input.oninput = () => {
-    const others = leftToTake(state) + (state.taken[key] ?? 0);
-    state.taken[key] = Math.min(+input.value, others);
+const mostToTake = (key: Characteristic) => Math.min(bracketFor(state.age).deduct, rolled(state, key) ?? 0);
+const takers = new Map((["STR", "SIZ", "CON", "DEX"] as const).map((key) => {
+  const box = el("div", "taker"), value = el("b"), off = el("span", "off"), foot = el("div");
+  const less = el("button", "step", "−"), more = el("button", "step", "+");
+  less.type = more.type = "button";
+  less.ariaLabel = `Take 5 off ${NAMES[key]}`; more.ariaLabel = `Give 5 back to ${NAMES[key]}`;
+  const take = (by: number) => {
+    const now = state.taken[key] ?? 0;
+    state.taken[key] = Math.max(0, Math.min(now + by, mostToTake(key), now + leftToTake(state)));
     save(); render();
   };
-  row.append(el("span", "", key), input, out);
-  $("takers").append(row);
-  return [key, { row, input, out }] as const;
+  holdable(less, () => take(5)); holdable(more, () => take(-5));
+  foot.append(less, off, more);
+  box.dataset.key = key;
+  box.append(el("span", "", NAMES[key]), value, foot);
+  $("takers").append(box);
+  return [key, { box, value, off, less, more }] as const;
 }));
+
+const ageDial = new Dial($("age"), {
+  min: MIN_AGE, max: MAX_AGE, label: "Age", marks: BRACKETS.map((b) => b.from).filter((n) => n > MIN_AGE),
+  input: (age) => {
+    if (busy) { void skip(); render(); return; }
+    if (bracketFor(age) !== bracketFor(state.age)) { state.checks = []; state.taken = {}; }
+    state.age = age;
+    save(); render();
+  },
+  settled: () => void warm(),
+});
 
 // ---------- render ----------
 const hiddenKey = (k: Key) => inAir.has(k) || (k === "EDU" && [...inAir].some((g) => g.startsWith("gain")));
@@ -132,9 +150,10 @@ function render() {
     renderDice(key);
   }
 
-  $<HTMLInputElement>("age").value = `${state.age}`;
   $("age-out").textContent = `${state.age}`;
-  $("age-effect").textContent = ageEffect();
+  const effect = ageEffect();
+  $("age-effect").textContent = effect || "No changes at this age";
+  ageDial.set(state.age, `${state.age}${effect ? `, ${effect}` : ""}`);
   const due = checksDue(state), luck = luckDue(state);
   $("age-roll").hidden = busy || !(due || luck);
   $("age-roll").textContent = due ? `Roll ${due} EDU check${due > 1 ? "s" : ""}` : "Roll second Luck";
@@ -159,11 +178,11 @@ function render() {
     $("taking-left").textContent = left ? `${left} point${left > 1 ? "s" : ""} still to take off` : "All points taken off";
     $("taking-left").classList.toggle("due", left > 0);
     for (const [key, t] of takers) {
-      t.row.hidden = !b.pool.includes(key);
       const n = state.taken[key] ?? 0;
-      t.input.max = `${Math.min(b.deduct, rolled(state, key) ?? 0)}`;
-      t.input.value = `${n}`;
-      t.out.textContent = n ? `−${n}` : "0";
+      t.box.hidden = !b.pool.includes(key);
+      t.value.textContent = `${finalValue(state, key)}`;
+      t.off.textContent = n ? `−${n}` : "";
+      t.less.disabled = !left || n >= mostToTake(key); t.more.disabled = !n;
     }
   }
 
@@ -399,14 +418,6 @@ $("open").onclick = () => { drawRoster(); $<HTMLDialogElement>("saved").showModa
 $("full").onclick = () => { history.pushState({ paper: true }, ""); paper(); };
 $("age-roll").onclick = () => run(ageRolls);
 $("tray").onclick = () => skip();
-$<HTMLInputElement>("age").oninput = (e) => {
-  if (busy) { void skip(); render(); return; }
-  const age = +(e.target as HTMLInputElement).value;
-  if (bracketFor(age) !== bracketFor(state.age)) { state.checks = []; state.taken = {}; }
-  state.age = age;
-  save(); render();
-};
-$("age").onchange = () => void warm();
 $<HTMLInputElement>("name").oninput = (e) => { state.name = (e.target as HTMLInputElement).value; save(); };
 
 let resized = 0;

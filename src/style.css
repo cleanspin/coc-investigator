@@ -18,13 +18,13 @@
 [hidden] { display: none !important; }
 html { scroll-padding-bottom: 6rem; background: var(--paper); -webkit-text-size-adjust: 100%; }
 body { min-height: 100dvh; color: var(--ink); font: 400 0.875rem/1.4 "Libre Franklin Variable", "Franklin Gothic Medium", Arial, sans-serif; font-variant-numeric: tabular-nums lining-nums; }
-button, input, select { font: inherit; color: inherit; }
-button, select, input[type="range"] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .sheet {
-  display: grid; gap: 1rem; max-width: 30rem; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 30rem; margin: 0 auto;
   padding: max(0.9rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(5.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
@@ -65,17 +65,23 @@ button, select, input[type="range"] { cursor: pointer; touch-action: manipulatio
 .die.tens { background: var(--tens); color: #f3e4bd; }
 .die.d10:empty, .die.tens:empty { background: var(--rule); opacity: 0.45; box-shadow: none; }
 
-.age-line { display: grid; grid-template-columns: auto 1fr 2.5rem; align-items: center; gap: 0.9rem; }
-.age-line label { font-weight: 600; }
-.age-line output { text-align: right; font: 400 1.75rem/1 "Goudy", Georgia, serif; }
-#age-effect { color: var(--soft); min-height: 1.4em; }
-#age-roll { margin-top: 0.5rem; }
+/* Age: a tape of years under a fixed needle, like a radio's tuning dial. */
+.age-now { position: relative; width: max-content; margin: 0 auto; font-weight: 600; }
+.age-now span { position: absolute; right: calc(100% + 0.6rem); bottom: 0.3rem; }
+.age-now b { display: block; font: 400 2.5rem/2.2rem "Goudy", Georgia, serif; }
+#age { position: relative; }
+#age::after { content: ""; position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 2rem; background: var(--red); pointer-events: none; }
+.tape { display: flex; height: 3.1rem; padding: 0 calc(50% - 6px); overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 22% 78%, transparent); mask-image: linear-gradient(to right, transparent, #000 22% 78%, transparent); }
+.tape::-webkit-scrollbar { display: none; }
+.tape.held { cursor: grabbing; scroll-snap-type: none; }
+.tick { position: relative; flex: 0 0 12px; scroll-snap-align: center; }
+.tick::before { content: ""; position: absolute; top: 0.4rem; left: calc(50% - 0.5px); width: 1px; height: 0.6rem; background: var(--rule); }
+.tick.five::before { height: 0.9rem; background: var(--soft); }
+.tick.ten::before { height: 1.3rem; background: var(--ink); }
+.tick.ten::after { content: attr(data-n); position: absolute; top: 1.85rem; left: 50%; transform: translateX(-50%); font: 400 0.8125rem/1.2 "Libre Franklin Variable", sans-serif; color: var(--soft); }
+#age-effect { min-height: 1.4em; text-align: center; color: var(--soft); }
+#age-roll { display: block; margin: 0.5rem auto 0; }
 
-input[type="range"] { appearance: none; width: 100%; height: 2.25rem; background: none; }
-input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--ink); }
-input[type="range"]::-moz-range-track { height: 2px; background: var(--ink); }
-input[type="range"]::-webkit-slider-thumb { appearance: none; width: 1.25rem; height: 1.25rem; margin-top: calc(1px - 0.625rem); border: 0; border-radius: 0.25rem; background: var(--die); box-shadow: 0 0 0 3px var(--paper); }
-input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0; border-radius: 0.25rem; background: var(--die); box-shadow: 0 0 0 3px var(--paper); }
 
 #checks { display: grid; gap: 0.35rem; padding: 0; list-style: none; }
 #checks:not(:empty) { margin-top: 0.5rem; }
@@ -86,8 +92,13 @@ input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border:
 #taking { margin-top: 0.6rem; }
 #taking-left { font-weight: 600; }
 #taking-left.due { color: var(--red); }
-.taker { display: grid; grid-template-columns: 2.25rem 1fr 2.5rem; align-items: center; gap: 0.75rem; }
-.taker output { text-align: right; }
+/* What age takes off, shared between these. */
+#takers { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 0.4rem; border: solid var(--ink); border-width: 1px 0; }
+.taker { min-width: 0; padding: 0.45rem 0.25rem 0.2rem; text-align: center; font-size: 0.8125rem; border-left: 1px solid var(--rule); }
+.taker[data-key="STR"] { border-left: 0; }
+.taker b { display: block; font: 400 1.6rem/1.9rem "Goudy", Georgia, serif; }
+.taker div { display: grid; grid-template-columns: 2.5rem 1fr 2.5rem; align-items: center; }
+.off { font-weight: 600; color: var(--red); white-space: nowrap; }
 
 .derived { display: grid; grid-template-columns: repeat(3, 1fr); border: solid var(--ink); border-width: 1px 0; }
 .derived .box { padding: 0.45rem 0.25rem 0.5rem; text-align: center; }
@@ -98,7 +109,7 @@ input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border:
 @media (hover: hover) { .box:hover, .total:hover { background: var(--well); } }
 .box b { display: block; min-height: 1.9rem; font: 400 1.6rem/1.9rem "Goudy", Georgia, serif; }
 
-#rolls { display: grid; gap: 1rem; }
+#rolls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .art { display: block; flex: none; width: 3.75rem; height: 3.75rem; }
 .art svg { display: block; width: 100%; height: 100%; }
 .tab-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
@@ -145,6 +156,10 @@ body:not([data-tab="rolls"]) .sheet { padding-bottom: calc(2rem + env(safe-area-
 .tab .over { color: var(--red); }
 .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 3rem; }
 .skill { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem 2.5rem 2.5rem 3rem; align-items: center; min-height: 3.25rem; border-bottom: 1px solid var(--rule); }
+/* The rule under a skill doubles as its gauge: what you start with, then what you added. */
+@property --at { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.skill[data-skill] { background: linear-gradient(to right, var(--rule) var(--base), var(--ink) var(--base) var(--at), transparent var(--at)) bottom / 100% 3px no-repeat; transition: --at 0.18s ease-out; }
+.step.less:disabled { visibility: hidden; }
 .skill-name { display: grid; padding-right: 0.5rem; overflow-wrap: anywhere; }
 .skill-name small { font-size: 0.75rem; color: var(--soft); }
 .skill-name small.due { color: var(--red); }
@@ -204,7 +219,7 @@ button:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
 #tip button { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.7rem; border: 0; border-radius: 0.3rem; background: var(--on-ink); color: var(--ink); font-weight: 600; }
 
 /* The font shorthand resets figure style, so ask for lining figures again. */
-.value, .age-line output, .box b, .total, .tip-head b, .tab b { font-variant-numeric: lining-nums; }
+.value, .age-now b, .taker b, .box b, .total, .tip-head b, .tab b { font-variant-numeric: lining-nums; }
 
 @media (max-width: 40rem) { .tab { padding-inline: 0.3rem; } .tab span { font-size: 0.75rem; } .tab b { font-size: 1rem; } .tab[data-tab="rolls"] { flex-grow: 0.75; } .tab[data-tab="pick"] { flex-grow: 1.8; } }
 @media (max-width: 23rem) { .tab b { font-size: 0.9375rem; } .tab[data-tab="rolls"] { flex-grow: 1; } .tab[data-tab="pick"] { flex-grow: 1.4; } }
@@ -221,3 +236,5 @@ button:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
   .dice { margin-top: 0.6rem; min-height: 1.5rem; }
   .dice .die { width: 1.5rem; height: 1.5rem; border-radius: 0.3rem; }
 }
+
+@media (prefers-reduced-motion: reduce) { .skill[data-skill] { transition: none; } }

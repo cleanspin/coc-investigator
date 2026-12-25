@@ -12,10 +12,14 @@ try {
   await page.setViewport({ width: 390, height: 844, hasTouch: true });
   const state = () => page.evaluate(() => JSON.parse(localStorage.investigator ?? "{}"));
   const idle = () => page.waitForFunction(() => document.querySelector("#roll").textContent === "Roll investigator", { timeout: 15000 });
-  const drag = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); }, v);
+  const setAge = async (n) => {
+    await page.$eval(".tape", (e, n) => { e.dispatchEvent(new Event("touchstart")); e.scrollLeft = (n - 15) * 12; }, n);
+    await page.waitForFunction((n) => document.querySelector("#age-out").textContent === `${n}`, {}, n);
+    await new Promise((r) => setTimeout(r, 300)); // let it settle
+  };
   const text = (sel) => page.$eval(sel, (e) => e.textContent);
   await page.goto(url, { waitUntil: "networkidle0" });
-  await drag("#age", 55);
+  await setAge(55);
 
   await page.click("#roll");
   await page.waitForSelector("#tray.live");
@@ -26,10 +30,12 @@ try {
   console.log("ok skip keeps every result");
 
   assert.match(await text("#taking-left"), /10 points/);
-  await drag("#takers label:nth-child(1) input", 10);
+  const take = (key, which) => page.$eval(`[data-key=${key}] .step:${which}-child`, (b) => b.click());
+  await take("STR", "first"); await take("STR", "first");
   assert.equal((await state()).taken.STR, 10); assert.match(await text("#taking-left"), /All/);
-  await drag("#takers label:nth-child(2) input", 5);
-  assert.equal((await state()).taken.DEX, 0);
+  await take("DEX", "first"); assert.equal((await state()).taken.DEX ?? 0, 0);
+  await take("STR", "last"); await take("DEX", "first");
+  assert.deepEqual((await state()).taken, { STR: 5, DEX: 5 });
   console.log("ok deductions cannot exceed the age total");
 
   await page.click(".cell:nth-child(3)"); await page.waitForSelector("#tip.pinned");
@@ -64,13 +70,23 @@ try {
   await page.touchscreen.tap(4, 400); await page.waitForSelector("#tip[hidden]");
   console.log("ok one tap explains without rolling, and the tip can roll again");
 
-  await drag("#age", 18);
+  await setAge(18);
   assert.equal(await text("#age-roll"), "Roll second Luck");
   await page.click("#age-roll"); await idle();
   assert.equal((await state()).luck2.length, 3);
-  await drag("#age", 30);
+  await setAge(30);
   assert.equal(await text("#age-roll"), "Roll 1 EDU check");
   console.log("ok age change asks for the right rolls");
+  await centre("#age");
+  const dial = await (await page.$("#age")).boundingBox(), mid = dial.x + dial.width / 2, y = dial.y + 12;
+  await page.mouse.move(mid, y); await page.mouse.down(); await page.mouse.move(mid - 60, y, { steps: 6 }); await page.mouse.up();
+  await new Promise((r) => setTimeout(r, 700)); assert.equal((await state()).age, 35);
+  await page.mouse.click(mid - 36, y); await new Promise((r) => setTimeout(r, 900)); assert.equal((await state()).age, 32);
+  await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); assert.equal((await state()).age, 30);
+  await page.$eval(".tab[data-tab=own]", (e) => e.click()); await page.$eval(".tab[data-tab=rolls]", (e) => e.click());
+  await new Promise((r) => setTimeout(r, 300)); assert.equal((await state()).age, 30);
+  assert.equal(await page.$eval(".tape", (e) => Math.round(e.scrollLeft / 12)), 15);
+  console.log("ok the age dial drags, clicks, takes keys and survives switching tabs");
 
   const menu = async (sel) => { await page.click("#more"); await page.waitForSelector("#menu:popover-open"); await page.click(sel); };
   const press = (sel) => page.$eval(sel, (e) => e.click());

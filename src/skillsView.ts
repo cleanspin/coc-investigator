@@ -17,7 +17,7 @@ const button = (className: string, text: string, label?: string) => {
   return b;
 };
 /** Repeats while held, so big amounts don't need dozens of taps. */
-function holdable(b: HTMLButtonElement, step: () => void) {
+export function holdable(b: HTMLButtonElement, step: () => void) {
   let timer = 0, held = false;
   const stop = () => clearTimeout(timer);
   b.onpointerdown = () => {
@@ -290,6 +290,7 @@ export class SkillsView {
       input.classList.toggle("zero", !n);
       less.disabled = n <= (id === CREDIT ? low : 0);
       more.disabled = poolLeft(s, pool) <= 0 || (id === CREDIT && n >= high);
+      row.style.setProperty("--base", `${baseOf(s, id)}%`); row.style.setProperty("--at", `${skillTotal(s, id)}%`);
       total.textContent = `${skillTotal(s, id)}`;
       total.ariaLabel = `${id} ${skillTotal(s, id)}`;
       const short = id === CREDIT && n < low;

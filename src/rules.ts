@@ -36,7 +36,7 @@ const physical: Characteristic[] = ["STR", "CON", "DEX"];
 const bracket = (from: number, checks: number, deduct: number, app: number, move: number): Bracket =>
   ({ from, checks, deduct, pool: physical, app, edu: 0, move, bestLuck: false });
 
-const BRACKETS: Bracket[] = [
+export const BRACKETS: Bracket[] = [
   { from: 15, checks: 0, deduct: 5, pool: ["STR", "SIZ"], app: 0, edu: 5, move: 0, bestLuck: true },
   bracket(20, 1, 0, 0, 0),
   bracket(40, 2, 5, 5, 1),

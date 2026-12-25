@@ -32,9 +32,8 @@
 
     <section class="age" aria-label="Age">
       <div class="age-line">
-        <label for="age">Age</label>
-        <input id="age" type="range" min="15" max="89" />
-        <output id="age-out" for="age"></output>
+        <p class="age-now" aria-hidden="true"><span>Age</span><b id="age-out"></b></p>
+        <div id="age"></div>
       </div>
       <p id="age-effect"></p>
       <button id="age-roll" class="minor" hidden></button>
