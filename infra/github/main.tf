@@ -11,12 +11,6 @@ provider "github" {
   owner = "cleanspin"
 }
 
-variable "https_enforced" {
-  description = "Leave unset until DNS points at Pages and the certificate exists; GitHub rejects even false before that."
-  type        = bool
-  default     = null
-}
-
 resource "github_repository" "app" {
   name                   = "coc-investigator"
   description            = "Call of Cthulhu 7e character creation roller with 3D dice"
@@ -35,5 +29,5 @@ resource "github_repository_pages" "app" {
   repository     = github_repository.app.name
   build_type     = "workflow"
   cname          = "coc.compassrosesystems.com"
-  https_enforced = var.https_enforced
+  https_enforced = true # on a fresh setup, omit until the certificate exists: GitHub rejects it before then
 }
