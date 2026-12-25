@@ -20,7 +20,8 @@ turned within its own symmetry so the rolled value is the face that lands up.
 
 Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml`.
 
-Infrastructure is Terraform with local, untracked state:
+The repository and its Pages site are Terraform in `infra/github` (local, untracked state):
+`GITHUB_TOKEN=$(gh auth token) terraform apply`
 
-- `infra/github`: this repository and its Pages site. `GITHUB_TOKEN=$(gh auth token) terraform apply`
-- `infra/dns`: the `coc` record, in a zone hosted at Hostinger. Needs `TF_VAR_hostinger_api_token`
+DNS for compassrosesystems.com is managed by hand at Hostinger. This app needs one record there:
+`coc CNAME cleanspin.github.io`
