@@ -90,38 +90,59 @@ input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border:
 @media (hover: hover) { .box:hover, .total:hover { background: var(--well); } }
 .box b { display: block; min-height: 1.9rem; font: 400 1.6rem/1.9rem "Goudy", Georgia, serif; }
 
-.job { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
-.job label { font-weight: 600; }
-.job select { flex: 1 1 12rem; }
-#occupation { font: 400 1.5rem/1.3 "Goudy", Georgia, serif; }
-.how-points { margin-top: 0.4rem; color: var(--soft); max-width: 44rem; }
-#skills select, .skill input { min-width: 0; padding: 0.35rem 0.1rem; background: var(--paper); border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
-/* Choosing a pool; what is left stays in view while the list scrolls. */
-.tabs { position: sticky; top: 0; z-index: 2; display: flex; margin-top: 0.75rem; padding-top: env(safe-area-inset-top); background: var(--paper); border-bottom: 1px solid var(--ink); }
-.tab { flex: 1; display: grid; justify-items: start; min-height: 3.25rem; padding: 0.4rem 0.6rem; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; }
-.tab b { font: 400 1.35rem/1.2 "Goudy", Georgia, serif; }
+.tab-intro { margin: 0.75rem 0; color: var(--soft); max-width: 44rem; }
+.skill input { min-width: 0; border: 0; border-radius: 0; }
+
+/* Occupations, laid out to be read rather than opened one by one. */
+h3 { font-size: 0.875rem; font-weight: 600; }
+.job-group { margin-top: 1.25rem; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); column-gap: 2rem; margin-top: 0.35rem; border-top: 1px solid var(--ink); }
+.job-card { display: grid; align-content: start; gap: 0.2rem; padding: 0.7rem 0.5rem 0.8rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule); }
+.job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.job-name { font: 400 1.35rem/1.2 "Goudy", Georgia, serif; }
+.job-head b { font-weight: 600; white-space: nowrap; }
+.job-card small { font-size: 0.8125rem; color: var(--soft); }
+.job-card[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.job-card[aria-pressed="true"] small { color: inherit; opacity: 0.8; }
+@media (hover: hover) { .job-card:hover:not([aria-pressed="true"]) { background: var(--well); } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.chip { display: inline-flex; align-items: baseline; gap: 0.45rem; min-height: 2.6rem; padding: 0.6rem 0.8rem; background: none; border: 1px solid var(--rule); border-radius: 0.3rem; }
+.chip small { font-size: 0.75rem; color: var(--soft); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.chip[aria-pressed="true"] small { color: inherit; }
+@media (hover: hover) { .chip:hover:not([aria-pressed="true"]) { background: var(--well); } }
+.picker h3 { margin-top: 1.25rem; }
+.picker h3 + p { margin-top: 0.15rem; font-size: 0.8125rem; }
+dialog .other { flex-wrap: nowrap; margin-top: 0.6rem; }
+.other input { flex: 1; min-width: 0; padding: 0.4rem 0.1rem; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 1rem; }
+.picker-foot { position: sticky; bottom: -1.25rem; margin: 1rem -1.25rem -1.25rem; padding: 0.75rem 1.25rem; background: var(--paper); border-top: 1px solid var(--rule); }
+
+/* What is left to spend stays in view while the list scrolls. */
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; padding-top: env(safe-area-inset-top); background: var(--paper); border-bottom: 1px solid var(--ink); }
+.tab { flex: 1 1 0; min-width: 0; display: grid; align-content: start; justify-items: start; min-height: 3.25rem; padding: 0.4rem 0.6rem; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; }
+.tab b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.25rem/1.3 "Goudy", Georgia, serif; }
 .tab span { font-size: 0.8125rem; }
-.tab[aria-pressed="true"] { border-bottom-color: var(--ink); }
-.tab[aria-pressed="true"] span { font-weight: 600; }
-.tab[aria-pressed="false"] { color: var(--soft); }
+.tab[aria-selected="true"] { border-bottom-color: var(--ink); }
+.tab[aria-selected="true"] span { font-weight: 600; }
+.tab[aria-selected="false"] { color: var(--soft); }
 .tab .over { color: var(--red); }
 .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 3rem; }
 .skill { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem 2.5rem 2.5rem 3rem; align-items: center; min-height: 3.25rem; border-bottom: 1px solid var(--rule); }
 .skill-name { display: grid; padding-right: 0.5rem; overflow-wrap: anywhere; }
 .skill-name small { font-size: 0.75rem; color: var(--soft); }
 .skill-name small.due { color: var(--red); }
-.raised .skill-name > span:first-child { font-weight: 600; }
-.choice { display: grid; }
-.choice select { text-overflow: ellipsis; }
-.choice select.open { color: var(--red); }
+.raised .skill-name > :first-child { font-weight: 600; }
+.swap { justify-self: start; padding: 0; text-align: left; font-weight: inherit; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.swap.open { font-weight: 600; color: var(--red); border-color: var(--red); }
+.unset { position: relative; grid-template-columns: 1fr; }
+.unset .swap::after { content: ""; position: absolute; inset: 0; } /* the whole row is the target */
+.family { grid-template-columns: 1fr auto; gap: 0.5rem; }
 .skill input { width: 100%; padding: 0; text-align: center; font-weight: 600; border-bottom: 0; background: none; }
-.choice input { text-align: left; font-weight: 400; border-bottom: 1px solid var(--red); }
 .skill input.zero { color: var(--soft); font-weight: 400; }
 .step { width: 2.5rem; height: 2.75rem; font-size: 1.25rem; line-height: 1; background: none; border: 0; border-radius: 0.3rem; user-select: none; -webkit-user-select: none; }
 .total { min-width: 0; width: 100%; min-height: 2.75rem; padding: 0; font: 400 1.6rem/1 "Goudy", Georgia, serif; text-align: right; background: none; border: 0; border-radius: 0; }
 .skill:not(.raised) .total { color: var(--soft); }
-.total:disabled { opacity: 1; }
-.adder { grid-template-columns: 1fr; }
 @media (hover: hover) { .step:hover:enabled { background: var(--well); } }
 
 dialog { margin: auto; width: min(26rem, calc(100vw - 2rem)); max-height: min(36rem, 85dvh); padding: 1.25rem; overflow: auto; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-top-width: 3px; border-radius: 0; }
@@ -166,6 +187,7 @@ button:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
 /* The font shorthand resets figure style, so ask for lining figures again. */
 .value, .age-line output, .box b, .total, .tip-head b, .tab b { font-variant-numeric: lining-nums; }
 
+@media (max-width: 40rem) { .tab { padding-inline: 0.4rem; } .tab:first-child { flex-grow: 1.7; } .tab b { font-size: 1.1rem; } }
 @media (max-width: 23rem) { .actions { grid-template-columns: 4rem minmax(0, 1fr) 4rem; padding-inline: 0.75rem; } .major { padding: 0 0.5rem; } }
 
 @media (min-width: 56rem) {

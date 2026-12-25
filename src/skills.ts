@@ -96,6 +96,7 @@ export const CUSTOM = "Custom";
 /** Formulas offered for an occupation of your own. "" is EDU×4. */
 export const FORMULAS = ["", "APP", "DEX", "POW", "STR"] as const;
 
+export const jobNamed = (s: State, name: string): Job | null => jobOf({ ...s, occupation: name });
 export function jobOf(s: State): Job | null {
   if (s.occupation === CUSTOM) return job(s.formula, 0, 99, ...times(8, any));
   return JOBS[s.occupation] ?? null;
@@ -166,6 +167,18 @@ export function addSpeciality(s: State, family: string, name: string): string | 
   const id = speciality(family, clean[0].toUpperCase() + clean.slice(1));
   if (!s.extra.includes(id)) s.extra.push(id);
   return id;
+}
+
+/** Takes a speciality off the interest list and returns its interest points. */
+export function dropSpeciality(s: State, id: string) {
+  s.extra = s.extra.filter((e) => e !== id);
+  delete s.points.own[id];
+}
+/** The eight skills in words, with repeats counted: "Any skill (4)". */
+export function skillsText(j: Job): string {
+  const n = new Map<string, number>();
+  for (const slot of j.slots) { const t = typeof slot === "string" ? slot : slot.label; n.set(t, (n.get(t) ?? 0) + 1); }
+  return [...n].map(([t, c]) => (c > 1 ? `${t} (${c})` : t)).join(", ");
 }
 
 /** Everything personal interest points can go to, in sheet order. */

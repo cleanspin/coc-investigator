@@ -72,24 +72,31 @@ try {
   assert.equal(await text("#age-roll"), "Roll 1 EDU check");
   console.log("ok age change asks for the right rolls");
 
-  const pick = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event("change")); }, v);
   const press = (sel) => page.$eval(sel, (e) => e.click());
-  await page.click("#age-roll"); await idle();
-  await pick("#occupation", "Professor");
+  await press('.tab:nth-child(1)'); await press("#age-roll"); await idle();
+  assert.equal(await page.$$eval(".job-card", (all) => all.length), 31);
+  await centre('[data-job="Professor"]'); await tap('[data-job="Professor"]');
   const edu = Number(await text(".cell:nth-child(6) .value"));
-  assert.match(await text(".how-points"), new RegExp(`^${edu * 4} points: EDU ${edu} ×4. Credit Rating 20 to 70`));
-  await press(".skill:nth-child(2) .step.more"); // Library Use, base 20
-  assert.equal(await text(".skill:nth-child(2) .total"), "25");
-  await pick('[data-slot="4"]', "Occult");
-  await page.$eval(".skill:nth-child(6) input", (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
+  assert.match(await text(".tab-intro"), new RegExp(`EDU ${edu} ×4`));
+  await press('[data-skill="Library Use"] .more'); // starts at 20
+  assert.equal(await text('[data-skill="Library Use"] .total'), "25");
+  await press('[data-slot="4"]'); await tap('.picker [data-id="Occult"]');
+  await page.$eval('[data-skill="Occult"] input', (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
   assert.deepEqual((await state()).points.job, { "Library Use": 5, Occult: 37 });
-  assert.match(await text(".tab:nth-child(1)"), new RegExp(`${edu * 4 - 42} left`));
-  await pick('[data-slot="5"]', "+Science");
-  await page.type('input[data-slot="5"]', "alchemy"); await page.keyboard.press("Enter");
+  assert.equal(await text(".tab:nth-child(2) b"), `${edu * 4 - 42} left`);
+  await press('[data-slot="5"]');
+  await page.type('[data-other="Science"]', "alchemy"); await page.keyboard.press("Enter");
+  await page.waitForSelector(".picker:not([open])");
   assert.equal((await state()).picks[5], "Science (Alchemy)");
-  await press(".tab:nth-child(2)"); await press(".skill:nth-child(1) .step.more");
-  assert.equal(Object.values((await state()).points.own)[0], 5);
-  console.log("ok occupation after rolling, both pools, typed speciality");
+  await press(".tab:nth-child(3)"); await press('[data-slot="Language"]');
+  await press('.picker [data-id="Language (Latin)"]'); await press('.picker [data-id="Language (Greek)"]');
+  await press('.picker [data-id="Language (Greek)"]'); await press(".picker-foot button"); // Greek changed its mind
+  assert.equal(await page.$('[data-skill="Language (Greek)"]'), null);
+  await press('[data-skill="Language (Latin)"] .more');
+  assert.deepEqual((await state()).points.own, { "Language (Latin)": 5 });
+  await press(".tab:nth-child(1)"); await press(".tab:nth-child(2)");
+  assert.equal((await state()).points.job.Occult, 37);
+  console.log("ok occupation after rolling, both pools, chosen and typed skills");
 
   await page.click("#roll"); await page.waitForSelector("#unsaved[open]");
   await page.click('#unsaved button[value=""]');

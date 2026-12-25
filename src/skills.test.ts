@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as R from "./rules";
+import { JOB_GROUPS } from "./jobs";
 import * as S from "./skills";
 
 const make = (occupation: string): R.State => {
@@ -15,6 +16,10 @@ describe("occupations", () => {
     expect(j.credit[0]).toBeLessThan(j.credit[1]);
     for (const slot of j.slots) for (const id of typeof slot === "string" ? [slot] : slot.from)
       expect(id.endsWith(":*") ? id.slice(0, -2) in S.FAMILIES : S.isSkill(id), id).toBe(true);
+  });
+  it("are all described once", () => {
+    expect(Object.values(JOB_GROUPS).flatMap((g) => Object.keys(g)).sort()).toEqual(Object.keys(S.JOBS).sort());
+    expect(S.skillsText(S.JOBS.Professor)).toBe("Library Use, Another language, Language (Own), Psychology, Any skill (4)");
   });
   it("sets the points: EDU×4, or EDU×2 plus the best allowed", () => {
     expect(S.poolTotal(make("Professor"), "job")).toBe(280);
@@ -63,5 +68,7 @@ describe("points", () => {
     S.addSpeciality(s, "Art/Craft", "bookbinding"); expect(s.extra).toHaveLength(1);
     expect(S.interestSkills(s)).toContain("Art/Craft (Bookbinding)");
     expect(S.addSpeciality(s, "Art/Craft", " () ")).toBeNull();
+    S.setPoints(s, "own", "Art/Craft (Bookbinding)", 20); S.dropSpeciality(s, "Art/Craft (Bookbinding)");
+    expect([s.extra, s.points.own]).toEqual([[], {}]);
   });
 });

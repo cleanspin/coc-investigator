@@ -1,16 +1,18 @@
-import type { Explanation, State } from "./rules";
+import { JOB_GROUPS } from "./jobs";
+import { complete } from "./roster";
+import { finalValue, type Explanation, type State } from "./rules";
 import {
-  addSpeciality, baseOf, choices, CREDIT, CUSTOM, explainPool, explainSkill, FAMILIES, FORMULAS, formulaText, interestSkills,
-  jobOf, JOBS, poolLeft, poolTotal, setOccupation, setPick, setPoints, skillTotal, slotSkills, specialities, type Pool,
+  addSpeciality, baseOf, choices, CREDIT, CUSTOM, dropSpeciality, explainPool, explainSkill, FAMILIES, FORMULAS, formulaText, interestSkills,
+  jobNamed, jobOf, poolLeft, poolTotal, setOccupation, setPick, setPoints, skillsText, skillTotal, slotSkills, specialities, type Pool,
 } from "./skills";
 import type { Tip } from "./tip";
-import { complete } from "./roster";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") =>
   Object.assign(document.createElement(tag), { className, textContent: text });
-const button = (className: string, text: string, label = text) => {
+const button = (className: string, text: string, label?: string) => {
   const b = el("button", className, text);
-  b.type = "button"; b.ariaLabel = label;
+  b.type = "button";
+  if (label) b.ariaLabel = label;
   return b;
 };
 /** Repeats while held, so big amounts don't need dozens of taps. */
@@ -27,145 +29,254 @@ function holdable(b: HTMLButtonElement, step: () => void) {
   b.onclick = () => { stop(); if (!held) step(); held = false; };
 }
 
-const NEW = "+"; // option value prefix: type in a speciality of this family
+/** How each split skill is explained where it is chosen. */
+const SPLIT: Record<string, { each: string; eg: string }> = {
+  "Art/Craft": { each: "art or trade", eg: "Photography, Acting" }, Fighting: { each: "kind of weapon", eg: "Sword, Axe" },
+  Firearms: { each: "kind of gun", eg: "Bow, Submachine Gun" }, Language: { each: "language", eg: "Latin, French" },
+  Pilot: { each: "kind of craft", eg: "Aircraft, Boat" }, Science: { each: "field", eg: "Biology, Chemistry" },
+  Survival: { each: "terrain", eg: "Desert, Arctic" },
+};
+const splitText = (family: string) => `${family} is split up: each ${SPLIT[family].each} is a skill of its own, with its own points.`;
+
+type Tab = "pick" | Pool;
+interface PickerOptions {
+  title: string; intro: string; groups: { family: string | null; ids: string[] }[];
+  chosen: (id: string) => boolean; pick: (id: string) => void; stay: boolean;
+}
 
 export class SkillsView {
-  private pool: Pool = "job";
+  private tab: Tab;
   private built = "";
-  private rows: { id: string | null; update: () => void }[] = [];
-  private job = el("select"); private formula = el("select");
-  private how = el("p", "how-points");
-  private body = el("div"); private list = el("div", "skills");
-  private tabs: Record<Pool, HTMLButtonElement> = { job: button("tab", ""), own: button("tab", "") };
+  private rows: (() => void)[] = [];
+  private tabs: Record<Tab, HTMLButtonElement> = { pick: button("tab", ""), job: button("tab", ""), own: button("tab", "") };
+  private intro = el("p", "tab-intro");
+  private formulas = el("div", "chips");
+  private list = el("div");
+  private dialog = el("dialog", "picker");
 
-  constructor(host: HTMLElement, private state: () => State, private changed: () => void, private tip: Tip, private busy: () => boolean) {
-    this.job.id = "occupation"; this.job.ariaLabel = "Occupation";
-    this.job.append(new Option("Choose an occupation", ""), ...Object.keys(JOBS).map((n) => new Option(n)), new Option("Something else", CUSTOM));
-    this.job.onchange = () => { setOccupation(state(), this.job.value); this.pool = "job"; changed(); };
-    this.formula.ariaLabel = "Point formula";
-    this.formula.append(...FORMULAS.map((f) => new Option(f ? `EDU×2 + ${f}×2` : "EDU×4", f)));
-    this.formula.onchange = () => { state().formula = this.formula.value; changed(); };
-    const head = el("div", "job"), label = el("label", "", "Occupation");
-    label.htmlFor = "occupation";
-    head.append(label, this.job, this.formula);
+  constructor(private host: HTMLElement, private state: () => State, private changed: () => void, private tip: Tip, private busy: () => boolean) {
+    this.tab = state().occupation ? "job" : "pick";
     const bar = el("div", "tabs");
-    for (const pool of ["job", "own"] as const) {
-      this.tabs[pool].onclick = () => { this.pool = pool; this.render(); };
-      tip.hover(this.tabs[pool], () => explainPool(state(), pool));
-      bar.append(this.tabs[pool]);
+    bar.setAttribute("role", "tablist");
+    for (const tab of ["pick", "job", "own"] as const) {
+      const t = this.tabs[tab];
+      t.setAttribute("role", "tab");
+      t.onclick = () => this.go(tab);
+      if (tab !== "pick") tip.hover(t, () => (this.ready() ? explainPool(state(), tab) : null));
+      bar.append(t);
     }
-    this.body.append(bar, this.list);
-    host.append(head, this.how, this.body);
+    for (const f of FORMULAS) {
+      const b = button("chip", f ? `EDU×2 + ${f}×2` : "EDU×4");
+      b.onclick = () => { state().formula = f; changed(); };
+      this.formulas.append(b);
+    }
+    host.append(bar, this.intro, this.formulas, this.list);
+    document.body.append(this.dialog);
+  }
+
+  private ready() { return complete(this.state()) && !this.busy(); }
+
+  private go(tab: Tab) {
+    this.tab = tab;
+    this.render();
+    // Tabs differ a lot in length; start each from its top.
+    if (this.host.getBoundingClientRect().top < 0) this.host.scrollIntoView();
   }
 
   render() {
-    const s = this.state(), j = jobOf(s), ready = complete(s) && !this.busy();
-    this.job.value = s.occupation;
-    this.formula.hidden = s.occupation !== CUSTOM; this.formula.value = s.formula;
-    const total = poolTotal(s, "job");
-    this.how.textContent = !j ? "What your investigator does for a living. It sets how many points you get and which eight skills they go to."
-      : `${ready && total !== null ? `${total} points: ` : "Points: "}${formulaText(ready ? s : { ...s, rolls: {} })}. Credit Rating ${j.credit[0]} to ${j.credit[1]}.`;
-    this.body.hidden = !ready;
-    if (!ready) return;
-    if (!j) this.pool = "own";
-    this.tabs.job.hidden = !j;
-    for (const pool of ["job", "own"] as const) {
-      const left = poolLeft(s, pool), t = this.tabs[pool];
-      t.replaceChildren(el("span", "", pool === "job" ? "Occupation" : "Personal interest"),
-        el("b", left < 0 ? "over" : "", left < 0 ? `${-left} too many` : `${left} left`));
-      t.ariaPressed = `${this.pool === pool}`;
+    const s = this.state(), j = jobOf(s), ready = this.ready();
+    const title = { pick: "Occupation", job: "Job skills", own: "Interests" };
+    for (const tab of ["pick", "job", "own"] as const) {
+      const t = this.tabs[tab], left = tab === "pick" ? 0 : poolLeft(s, tab);
+      const value = tab === "pick" ? (s.occupation === CUSTOM ? "Your own" : s.occupation || "Choose")
+        : !ready ? "Roll first" : tab === "job" && !j ? "None yet" : left < 0 ? `${-left} too many` : `${left} left`;
+      t.replaceChildren(el("span", "", title[tab]), el("b", left < 0 && ready ? "over" : "", value));
+      t.ariaSelected = `${this.tab === tab}`;
     }
-    const shape = JSON.stringify([this.pool, s.id, s.occupation, s.picks, s.extra]);
-    if (shape !== this.built) { this.built = shape; this.build(s); }
-    for (const row of this.rows) row.update();
+
+    const tab = this.tab;
+    this.formulas.hidden = !(tab === "job" && s.occupation === CUSTOM);
+    [...this.formulas.children].forEach((b, i) => { b.ariaPressed = `${FORMULAS[i] === s.formula}`; });
+    const shown = ready ? s : { ...s, rolls: {} };
+    this.intro.textContent = tab === "pick" ? `What your investigator does for a living. It decides which skills they're trained in and how many points they get${ready ? "; the number is what your rolls would give" : ""}.`
+      : tab === "own" ? `Points for hobbies and life experience${ready ? `: INT ${finalValue(s, "INT")} ×2` : ", from INT ×2"}. Spend them on any skill, your job's included.`
+      : j ? `Points for what the job taught you: ${formulaText(shown)}. Only for the skills below.`
+      : "Your job decides these skills. Choose an occupation first.";
+
+    // Before the roll there is nothing to spend, but occupations can already be browsed.
+    const usable = tab === "pick" || (ready && (tab === "own" || !!j));
+    this.list.hidden = !usable;
+    if (!usable) { this.built = ""; return; }
+    const shape = JSON.stringify(tab === "pick" ? [tab] : [tab, s.id, s.occupation, s.picks, s.extra]);
+    if (shape !== this.built) { this.built = shape; this.build(); }
+    for (const update of this.rows) update();
   }
 
-  private build(s: State) {
-    const focus = (document.activeElement as HTMLElement | null)?.dataset.slot;
+  private build() {
+    const slot = (document.activeElement as HTMLElement | null)?.dataset.slot;
     this.tip.close();
     this.rows = [];
-    const j = jobOf(s);
-    const rows = this.pool === "job" && j
-      ? [this.row(CREDIT, el("span", "", CREDIT)), ...slotSkills(s).map((id, i) => {
-          const slot = j.slots[i];
-          return this.row(id, typeof slot === "string" ? el("span", "", slot) : this.choice(slot.label, id, choices(s, i), `${i}`,
-            (next) => { setPick(this.state(), i, next); this.changed(); }));
-        })]
-      : [...interestSkills(s).map((id) => this.row(id, el("span", "", id))), this.adder(s)];
-    this.list.replaceChildren(...rows);
-    if (focus) this.list.querySelector<HTMLElement>(`[data-slot="${focus}"]`)?.focus();
+    this.list.className = this.tab === "pick" ? "" : "skills";
+    if (this.tab === "pick") this.list.replaceChildren(...this.jobCards());
+    else this.list.replaceChildren(...(this.tab === "job" ? this.jobRows() : this.interestRows()));
+    if (slot) this.list.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
   }
 
-  /** A select that turns into a text field for "something else". */
-  private choice(label: string, value: string | null, groups: { family: string | null; ids: string[] }[], slot: string, pick: (id: string) => void) {
-    const box = el("span", "choice"), select = el("select");
-    select.dataset.slot = slot; select.ariaLabel = label;
-    select.append(new Option(label, "", true, !value));
-    select.options[0].disabled = true;
-    for (const g of groups) {
-      const options = g.ids.map((id) => new Option(id, id, false, id === value));
-      if (g.family && FAMILIES[g.family].open) options.push(new Option(`${g.family}: something else`, NEW + g.family));
-      if (g.family && groups.length > 1) { const og = el("optgroup"); og.label = g.family; og.append(...options); select.append(og); }
-      else select.append(...options);
-    }
-    select.classList.toggle("open", !value);
-    select.onchange = () => {
-      if (!select.value.startsWith(NEW)) return pick(select.value);
-      const family = select.value.slice(1), input = el("input");
-      Object.assign(input, { type: "text", placeholder: `${family}: name it`, maxLength: 30, autocomplete: "off" });
-      input.ariaLabel = `${family} speciality`; input.dataset.slot = slot;
-      let done = false;
-      const finish = (keep: boolean) => {
-        if (done) return;
-        done = true;
-        const id = keep ? addSpeciality(this.state(), family, input.value) : null;
-        if (id) pick(id); else { this.built = ""; this.render(); }
-      };
-      input.onkeydown = (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); };
-      input.onblur = () => finish(true);
-      box.replaceChildren(input); input.focus();
+  // ---------- choosing an occupation ----------
+  private jobCards() {
+    const groups = { ...JOB_GROUPS, "None of these": { [CUSTOM]: "Your own idea. Choose any eight skills, and agree the points with your Keeper." } };
+    return Object.entries(groups).map(([title, jobs]) => {
+      const section = el("section", "job-group"), grid = el("div", "jobs");
+      section.append(el("h3", "", title), grid);
+      for (const [name, about] of Object.entries(jobs)) grid.append(this.jobCard(name, about));
+      return section;
+    });
+  }
+
+  private jobCard(name: string, about: string) {
+    const card = button("job-card", ""), head = el("span", "job-head"), points = el("b");
+    const job = jobNamed(this.state(), name)!;
+    head.append(el("span", "job-name", name === CUSTOM ? "Something else" : name), points);
+    card.dataset.job = name;
+    card.append(head, el("span", "", about));
+    if (name !== CUSTOM) card.append(el("small", "", `${skillsText(job)}. Credit Rating ${job.credit[0]} to ${job.credit[1]}.`));
+    card.onclick = () => {
+      if (this.state().occupation !== name) setOccupation(this.state(), name);
+      this.tab = "job";
+      this.changed();
+      this.host.scrollIntoView();
     };
-    box.append(select);
-    return box;
+    this.rows.push(() => {
+      const s = this.state(), total = this.ready() ? poolTotal({ ...s, occupation: name }, "job") : null;
+      points.textContent = total === null ? "" : `${total} points`;
+      card.ariaPressed = `${s.occupation === name}`;
+    });
+    return card;
   }
 
-  private adder(s: State) {
-    const row = el("div", "skill adder"), listed = new Set(interestSkills(s));
-    row.append(this.choice("Add a speciality", null,
-      Object.keys(FAMILIES).map((family) => ({ family, ids: specialities(s, family).filter((id) => !listed.has(id)) })), "add",
-      (id) => { const now = this.state(); if (!now.extra.includes(id)) now.extra.push(id); this.changed(); }));
+  // ---------- spending points ----------
+  private jobRows() {
+    const s = this.state(), j = jobOf(s)!;
+    return [this.row(CREDIT, el("span", "", CREDIT)), ...slotSkills(s).map((id, i) => {
+      const slot = j.slots[i];
+      if (typeof slot === "string") return this.row(id, el("span", "", slot));
+      const b = button(id ? "swap" : "swap open", id ?? slot.label, id ? `${id}, change` : `Choose: ${slot.label}`);
+      b.dataset.slot = `${i}`;
+      b.onclick = () => {
+        const groups = choices(this.state(), i), only = groups.length === 1 && groups[0].family;
+        this.pickFrom({ title: slot.label, groups, stay: false, chosen: (o) => o === id,
+          intro: only ? splitText(only) : "Choose one to be part of your job. The number is what you start with.",
+          pick: (o) => { setPick(this.state(), i, o); this.changed(); } });
+      };
+      return this.row(id, b);
+    })];
+  }
+
+  private interestRows() {
+    const rows = [...interestSkills(this.state()), ...Object.keys(FAMILIES)].sort();
+    return rows.map((id) => (id in FAMILIES ? this.familyRow(id) : this.row(id, el("span", "", id))));
+  }
+
+  private familyRow(family: string) {
+    const row = el("div", "skill family"), what = el("div", "skill-name"), b = button("minor", "Choose", `Choose ${family}`);
+    what.append(el("span", "", family), el("small", "", `One skill per ${SPLIT[family].each}: ${SPLIT[family].eg}…`));
+    b.dataset.slot = family;
+    b.onclick = () => {
+      const s = this.state(), fixed = new Set(interestSkills({ ...s, extra: [], points: { ...s.points, own: {} } }));
+      this.pickFrom({ title: family, stay: true, intro: `${splitText(family)} Tap the ones you want in your list.`,
+        groups: [{ family, ids: specialities(s, family).filter((id) => !fixed.has(id)) }],
+        chosen: (id) => this.state().extra.includes(id),
+        pick: (id) => {
+          const now = this.state();
+          if (now.extra.includes(id)) dropSpeciality(now, id); else now.extra.push(id);
+          this.changed();
+        } });
+    };
+    row.append(what, b);
     return row;
   }
 
+  /** Skills as tappable chips. `stay` keeps it open to take several. */
+  private pickFrom(o: PickerOptions) {
+    const d = this.dialog, body = el("div"), title = el("h2", "", o.title);
+    title.id = "picker-title"; d.setAttribute("aria-labelledby", title.id);
+    const take = (id: string) => { o.pick(id); if (!o.stay) d.close(); };
+    for (const g of o.groups) {
+      const chips = el("div", "chips");
+      if (g.family && o.groups.length > 1) body.append(el("h3", "", g.family), el("p", "", splitText(g.family)));
+      const chip = (id: string) => {
+        const b = button("chip", ""), short = g.family ? id.slice(g.family.length + 2, -1) : id;
+        b.dataset.id = id;
+        b.append(short, el("small", "", `${baseOf(this.state(), id)}`));
+        b.ariaPressed = `${o.chosen(id)}`;
+        b.onclick = () => { take(id); b.ariaPressed = `${o.chosen(id)}`; };
+        return b;
+      };
+      chips.append(...g.ids.map(chip));
+      body.append(chips);
+      if (g.family && FAMILIES[g.family].open) {
+        const family = g.family, form = el("form", "other"), input = el("input"), add = el("button", "minor", "Add");
+        Object.assign(input, { type: "text", placeholder: `Another ${SPLIT[family].each}`, maxLength: 30, autocomplete: "off" });
+        input.ariaLabel = `Another ${SPLIT[family].each}`; input.dataset.other = family;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const had = [...chips.querySelectorAll<HTMLElement>(".chip")];
+          const id = addSpeciality(this.state(), family, input.value);
+          if (!id) return;
+          input.value = "";
+          if (!o.stay) return take(id);
+          this.changed();
+          const same = had.find((b) => b.dataset.id === id);
+          if (same) same.ariaPressed = "true"; else chips.append(chip(id));
+        };
+        form.append(input, add);
+        body.append(form);
+      }
+    }
+    const close = button("minor", o.stay ? "Done" : "Cancel");
+    close.onclick = () => d.close();
+    const foot = el("div", "picker-foot");
+    foot.append(close);
+    d.replaceChildren(title, el("p", "", o.intro), body, foot);
+    d.showModal();
+    d.scrollTop = 0;
+  }
+
   private row(id: string | null, name: HTMLElement) {
-    const pool = this.pool, row = el("div", "skill"), what = el("div", "skill-name"), base = el("small");
+    const pool = this.tab as Pool, row = el("div", "skill"), what = el("div", "skill-name"), base = el("small");
     what.append(name, base);
-    const less = button("step less", "−", `Fewer points in ${id ?? "this skill"}`), more = button("step more", "+", `More points in ${id ?? "this skill"}`);
+    if (!id) { // nothing to spend on until a skill is chosen
+      row.classList.add("unset");
+      row.append(what);
+      base.textContent = "Tap to choose";
+      return row;
+    }
+    row.dataset.skill = id;
+    const less = button("step less", "−", `Fewer points in ${id}`), more = button("step more", "+", `More points in ${id}`);
     const input = el("input"), total = button("total", "");
     Object.assign(input, { type: "text", inputMode: "numeric", maxLength: 3, autocomplete: "off" });
-    input.ariaLabel = `Points in ${id ?? "this skill"}`;
-    const set = (n: number) => { if (id) { setPoints(this.state(), pool, id, n); this.changed(); } };
-    const now = () => (id ? this.state().points[pool][id] ?? 0 : 0);
+    input.ariaLabel = `Points in ${id}`;
+    const now = () => this.state().points[pool][id] ?? 0;
+    const set = (n: number) => { setPoints(this.state(), pool, id, n); this.changed(); };
     holdable(less, () => set(now() - 5)); holdable(more, () => set(now() + 5));
     input.onfocus = () => input.select();
     input.onchange = () => { set(parseInt(input.value, 10)); input.value = `${now()}`; };
     input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); };
-    if (id) this.tip.attach(total, (): Explanation | null => explainSkill(this.state(), id));
-    const update = () => {
-      const s = this.state(), n = now(), left = poolLeft(s, pool);
-      if (document.activeElement !== input || input.value === "") input.value = `${n}`; else if (parseInt(input.value, 10) !== n) input.value = `${n}`;
+    this.tip.attach(total, (): Explanation | null => explainSkill(this.state(), id));
+    this.rows.push(() => {
+      const s = this.state(), n = now(), [low, high] = jobOf(s)?.credit ?? [0, 0];
+      input.value = `${n}`;
       input.classList.toggle("zero", !n);
-      const [low, high] = jobOf(s)?.credit ?? [0, 0];
-      less.disabled = !n; input.disabled = !id;
-      more.disabled = !id || left <= 0 || (id === CREDIT && n >= high);
-      total.textContent = id ? `${skillTotal(s, id)}` : ""; total.disabled = !id;
-      if (id) total.ariaLabel = `${id} ${skillTotal(s, id)}`;
+      less.disabled = !n;
+      more.disabled = poolLeft(s, pool) <= 0 || (id === CREDIT && n >= high);
+      total.textContent = `${skillTotal(s, id)}`;
+      total.ariaLabel = `${id} ${skillTotal(s, id)}`;
       const short = id === CREDIT && n < low;
-      base.textContent = id === CREDIT ? (short ? `Needs at least ${low}` : `${low} to ${high}`) : id ? `Base ${baseOf(s, id)}` : "";
+      base.textContent = id === CREDIT ? (short ? `How rich you are. Needs at least ${low}` : `How rich you are, ${low} to ${high}`)
+        : `Starts at ${baseOf(s, id)}${name.tagName === "BUTTON" ? ", tap name to change" : ""}`;
       base.classList.toggle("due", short);
       row.classList.toggle("raised", n > 0);
-    };
-    this.rows.push({ id, update });
+    });
     row.append(what, less, input, more, total);
     return row;
   }
