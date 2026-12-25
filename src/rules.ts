@@ -58,11 +58,21 @@ export interface State {
   luck2: number[] | null;
   checks: Check[];
   taken: Partial<Record<Characteristic, number>>;
-  occupation: Occupation;
+  /** Name of an occupation, "Custom", or empty while undecided. */
+  occupation: string;
+  /** For a custom occupation: the characteristic added to EDU×2, or empty for EDU×4. */
+  formula: string;
+  /** Skills chosen for the occupation's open slots, by slot. */
+  picks: string[];
+  /** Specialities the player typed in. */
+  extra: string[];
+  points: { job: Record<string, number>; own: Record<string, number> };
+  /** Set once saved to the roster. */
+  id: string | null;
 }
 
 export const emptyState = (): State =>
-  ({ name: "", age: 28, rolls: {}, luck2: null, checks: [], taken: {}, occupation: "EDU" });
+  ({ name: "", age: 28, rolls: {}, luck2: null, checks: [], taken: {}, occupation: "", formula: "", picks: [], extra: [], points: { job: {}, own: {} }, id: null });
 
 export type Rng = (sides: number) => number;
 
@@ -134,15 +144,9 @@ export function movement(str: number, dex: number, siz: number, age: number): nu
   return Math.max(0, base - bracketFor(age).move);
 }
 
-export const OCCUPATIONS = {
-  EDU: "EDU×4", APP: "EDU×2 + APP×2", DEX: "EDU×2 + DEX×2", POW: "EDU×2 + POW×2", STR: "EDU×2 + STR×2",
-} as const;
-export type Occupation = keyof typeof OCCUPATIONS;
-
 export function derived(s: State) {
   const v = (k: Key) => finalValue(s, k);
-  const [str, dex, pow, con, edu, siz, int, other] =
-    [v("STR"), v("DEX"), v("POW"), v("CON"), v("EDU"), v("SIZ"), v("INT"), v(s.occupation)];
+  const [str, dex, pow, con, siz] = [v("STR"), v("DEX"), v("POW"), v("CON"), v("SIZ")];
   const frame = str !== null && siz !== null ? damageBonus(str + siz) : null;
   return {
     hp: con !== null && siz !== null ? Math.floor((con + siz) / 10) : null,
@@ -151,8 +155,6 @@ export function derived(s: State) {
     move: str !== null && dex !== null && siz !== null ? movement(str, dex, siz, s.age) : null,
     bonus: frame?.bonus ?? null,
     build: frame?.build ?? null,
-    occupation: edu !== null && other !== null ? edu * 2 + other * 2 : null,
-    interest: int !== null ? int * 2 : null,
   };
 }
 
@@ -160,7 +162,7 @@ export function derived(s: State) {
 export const DERIVED_NAMES = {
   hp: "Hit points", mp: "Magic points", san: "Sanity", move: "Move", bonus: "Damage bonus", build: "Build",
 } as const;
-export type Explained = Key | keyof typeof DERIVED_NAMES | "occupation" | "interest";
+export type Explained = Key | keyof typeof DERIVED_NAMES;
 export interface Line { amount: string; label: string; dice?: number[] }
 export interface Explanation { title: string; total: string; lines: Line[]; note?: string }
 
@@ -203,10 +205,9 @@ export function explain(s: State, what: Explained): Explanation | null {
   if (total === null) return null;
   const result = (title: string, lines: Line[], note?: string): Explanation =>
     ({ title, total: typeof total === "number" ? minus(total) : total, lines, note });
-  const part = (k: Key, times = 1, plus = false): Line =>
-    ({ amount: `${plus ? "+" : ""}${v(k) * times}`, label: times === 1 ? NAMES[k] : `${NAMES[k]} ${v(k)} ×${times}` });
+  const part = (k: Key, plus = false): Line => ({ amount: `${plus ? "+" : ""}${v(k)}`, label: NAMES[k] });
   switch (what) {
-    case "hp": return result(DERIVED_NAMES.hp, [part("CON"), part("SIZ", 1, true), { amount: "÷10", label: "Rounded down" }]);
+    case "hp": return result(DERIVED_NAMES.hp, [part("CON"), part("SIZ", true), { amount: "÷10", label: "Rounded down" }]);
     case "mp": return result(DERIVED_NAMES.mp, [part("POW"), { amount: "÷5", label: "Rounded down" }]);
     case "san": return result(DERIVED_NAMES.san, [part("POW")], "Starting Sanity equals Power.");
     case "move": {
@@ -215,12 +216,10 @@ export function explain(s: State, what: Explained): Explanation | null {
       return result(DERIVED_NAMES.move, [{ amount: `${base}`, label: why }, ...(age.move ? [{ amount: `−${age.move}`, label: `Aged ${age.from} or over` }] : [])],
         `STR ${v("STR")}, DEX ${v("DEX")}, SIZ ${v("SIZ")}.`);
     }
-    case "bonus": case "build": {
+    default: {
       const sum = v("STR") + v("SIZ");
       const band = sum <= 64 ? "64 or less" : sum <= 84 ? "65 to 84" : sum <= 124 ? "85 to 124" : sum <= 164 ? "125 to 164" : "165 to 204";
-      return result(DERIVED_NAMES[what], [part("STR"), part("SIZ", 1, true)], `${sum} is in the ${band} band: damage bonus ${d.bonus === "None" ? "none" : d.bonus}, Build ${minus(d.build!)}.`);
+      return result(DERIVED_NAMES[what as "bonus" | "build"], [part("STR"), part("SIZ", true)], `${sum} is in the ${band} band: damage bonus ${d.bonus === "None" ? "none" : d.bonus}, Build ${minus(d.build!)}.`);
     }
-    case "occupation": return result("Occupation points", s.occupation === "EDU" ? [part("EDU", 4)] : [part("EDU", 2), part(s.occupation, 2, true)], "To spend on your occupation's skills.");
-    default: return result("Personal interest points", [part("INT", 2)], "To spend on any skills except Cthulhu Mythos.");
   }
 }

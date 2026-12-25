@@ -32,12 +32,12 @@ try {
   assert.equal((await state()).taken.DEX, 0);
   console.log("ok deductions cannot exceed the age total");
 
-  await page.click(".cell:nth-child(3)"); await idle();
+  await page.click(".cell:nth-child(3)"); await page.waitForSelector("#tip.pinned");
+  assert.deepEqual((await state()).rolls, a.rolls);
+  await page.click("#tip button"); await page.waitForSelector("#tray.live"); await idle();
   const b = await state();
   assert.deepEqual(b.rolls.STR, a.rolls.STR); assert.equal(b.checks.length, 3);
-  await page.click("#undo");
-  assert.deepEqual((await state()).rolls, a.rolls);
-  console.log("ok single reroll and undo");
+  console.log("ok a click explains, Reroll rolls just that value");
 
   // The fixed action bar can cover a target that is technically in the viewport.
   const centre = async (sel) => {
@@ -71,6 +71,42 @@ try {
   await drag("#age", 30);
   assert.equal(await text("#age-roll"), "Roll 1 EDU check");
   console.log("ok age change asks for the right rolls");
+
+  const pick = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event("change")); }, v);
+  const press = (sel) => page.$eval(sel, (e) => e.click());
+  await page.click("#age-roll"); await idle();
+  await pick("#occupation", "Professor");
+  const edu = Number(await text(".cell:nth-child(6) .value"));
+  assert.match(await text(".how-points"), new RegExp(`^${edu * 4} points: EDU ${edu} ×4. Credit Rating 20 to 70`));
+  await press(".skill:nth-child(2) .step.more"); // Library Use, base 20
+  assert.equal(await text(".skill:nth-child(2) .total"), "25");
+  await pick('[data-slot="4"]', "Occult");
+  await page.$eval(".skill:nth-child(6) input", (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
+  assert.deepEqual((await state()).points.job, { "Library Use": 5, Occult: 37 });
+  assert.match(await text(".tab:nth-child(1)"), new RegExp(`${edu * 4 - 42} left`));
+  await pick('[data-slot="5"]', "+Science");
+  await page.type('input[data-slot="5"]', "alchemy"); await page.keyboard.press("Enter");
+  assert.equal((await state()).picks[5], "Science (Alchemy)");
+  await press(".tab:nth-child(2)"); await press(".skill:nth-child(1) .step.more");
+  assert.equal(Object.values((await state()).points.own)[0], 5);
+  console.log("ok occupation after rolling, both pools, typed speciality");
+
+  await page.click("#roll"); await page.waitForSelector("#unsaved[open]");
+  await page.click('#unsaved button[value=""]');
+  await page.click("#save"); await page.type("#name", "Ada");
+  assert.equal(await text("#save"), "Saved");
+  const kept = await state();
+  await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
+  const next = await state();
+  assert.equal(next.id, null); assert.equal(next.name, ""); assert.notDeepEqual(next.rolls, kept.rolls);
+  await page.click("#open"); await page.click("#roster .pick");
+  assert.deepEqual(await state(), kept);
+  await page.click("#open"); await page.click("#roster .minor"); await page.click("#roster .minor");
+  await page.waitForSelector("#saved:not([open])");
+  assert.equal(await page.evaluate(() => localStorage.investigators), "[]");
+  assert.deepEqual((await state()).rolls, kept.rolls);
+  await page.click("#save");
+  console.log("ok save, roll another, open, delete");
 
   await page.waitForFunction(() => navigator.serviceWorker.ready.then((r) => !!r.active));
   await page.reload({ waitUntil: "networkidle0" });

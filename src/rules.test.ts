@@ -44,7 +44,7 @@ describe("age", () => {
 
 describe("derived", () => {
   it("computes the sheet", () => {
-    expect(R.derived(base(25))).toEqual({ hp: 10, mp: 11, san: 55, move: 8, bonus: "None", build: 0, occupation: 280, interest: 180 });
+    expect(R.derived(base(25))).toEqual({ hp: 10, mp: 11, san: 55, move: 8, bonus: "None", build: 0 });
   });
   it.each([[64, -2], [65, -1], [84, -1], [85, 0], [124, 0], [125, 1], [164, 1], [165, 2]])("build at %i", (t, b) => expect(R.damageBonus(t).build).toBe(b));
   it.each([[50, 50, 60, 7], [60, 50, 60, 8], [60, 60, 60, 8], [70, 50, 60, 8], [70, 65, 60, 9]])("move %i/%i/%i", (a, b, c, m) => expect(R.movement(a, b, c, 25)).toBe(m));
@@ -65,8 +65,8 @@ describe("explanations", () => {
         expect(e.lines.reduce((n, l) => n + num(l.amount), 0)).toBe(R.finalValue(s, k));
         expect(e.total).toBe(`${R.finalValue(s, k)}`);
       }
-      for (const k of ["move", "occupation", "interest"] as const) {
-        const e = R.explain(s, k)!;
+      {
+        const e = R.explain(s, "move")!;
         expect(e.lines.reduce((n, l) => n + num(l.amount), 0)).toBe(num(e.total));
       }
     }

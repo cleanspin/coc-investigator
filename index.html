@@ -15,7 +15,6 @@
     <header class="who">
       <h1>Investigator</h1>
       <input id="name" type="text" aria-label="Investigator name" placeholder="Name" maxlength="40" autocomplete="off" spellcheck="false" />
-      <p class="edition">Call of Cthulhu, 7th edition</p>
     </header>
 
     <section class="grid" id="grid" aria-label="Characteristics"></section>
@@ -37,21 +36,29 @@
 
     <section aria-label="Derived values"><div class="derived" id="derived"></div></section>
 
-    <section class="points" aria-label="Skill points">
-      <div>
-        <label for="occupation">Occupation points</label>
-        <select id="occupation"></select>
-        <button type="button" class="total" id="occupation-points" aria-label="Occupation points"></button>
-      </div>
-      <div><span>Personal interest points</span><span class="how">INT×2</span><button type="button" class="total" id="interest-points" aria-label="Personal interest points"></button></div>
-    </section>
-
     <nav class="actions" aria-label="Actions">
-      <button id="undo" class="minor">Undo</button>
+      <button id="save" class="minor">Save</button>
       <button id="roll" class="major">Roll investigator</button>
-      <button id="copy" class="minor">Copy</button>
+      <button id="open" class="minor">Open</button>
     </nav>
+
+    <section id="skills" aria-label="Occupation and skills"></section>
   </main>
+  <dialog id="saved" aria-labelledby="saved-title">
+    <h2 id="saved-title">Saved investigators</h2>
+    <ul id="roster"></ul>
+    <p>Kept in this browser, on this device.</p>
+    <form method="dialog"><button class="minor">Close</button></form>
+  </dialog>
+  <dialog id="unsaved" aria-labelledby="unsaved-title">
+    <h2 id="unsaved-title"></h2>
+    <p>The skill points you spent will be lost otherwise.</p>
+    <form method="dialog">
+      <button class="major" value="save">Save first</button>
+      <button class="minor" value="discard">Don't save</button>
+      <button class="minor" value="">Cancel</button>
+    </form>
+  </dialog>
   <canvas id="tray" aria-hidden="true"></canvas>
   <p id="live" class="sr" aria-live="polite"></p>
   <script type="module" src="/src/main.ts"></script>

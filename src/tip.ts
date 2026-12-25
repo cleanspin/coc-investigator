@@ -1,8 +1,8 @@
 import type { Explanation } from "./rules";
 
 /**
- * Explains a value beside it: on hover or keyboard focus, or pinned open by a tap.
- * A pinned tip can also hold an action, since a tap no longer rolls.
+ * Explains a value beside it: on hover or keyboard focus, or pinned open by a click or tap.
+ * A pinned tip can also hold an action.
  */
 export class Tip {
   private box = Object.assign(document.createElement("div"), { id: "tip", hidden: true });
@@ -18,32 +18,37 @@ export class Tip {
       const at = e.target as Node;
       if (this.pinned && !this.box.contains(at) && !this.anchor?.contains(at)) this.close();
     }, true);
-    addEventListener("keydown", (e) => { if (e.key === "Escape") this.close(); });
+    addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (this.box.contains(document.activeElement)) this.anchor?.focus(); this.close(); });
     addEventListener("scroll", () => this.close(), { passive: true });
     addEventListener("resize", () => this.close());
   }
 
-  attach(anchor: HTMLElement, explain: () => Explanation | null, action?: { label: string; run: () => void }) {
+  /** Shows on hover and keyboard focus only; clicks stay with the anchor. */
+  hover(anchor: HTMLElement, explain: () => Explanation | null) {
     anchor.addEventListener("pointerenter", (e) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || this.pinned) return;
       clearTimeout(this.timer);
       // Once one tip is up, moving to a neighbour swaps it at once.
       this.timer = window.setTimeout(() => this.open(anchor, explain()), this.anchor ? 0 : 140);
     });
     anchor.addEventListener("pointerleave", (e) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || this.pinned) return;
       clearTimeout(this.timer);
       this.timer = window.setTimeout(() => this.close(), 60);
     });
-    anchor.addEventListener("focus", () => { if (anchor.matches(":focus-visible") && !this.touch) this.open(anchor, explain()); });
+    anchor.addEventListener("focus", () => { if (!this.touch && anchor.matches(":focus-visible")) this.open(anchor, explain()); });
     anchor.addEventListener("blur", () => { if (!this.pinned) this.close(); });
+  }
+
+  /** Also pins on click or Enter, offering `action`. With nothing to explain yet, the action runs at once. */
+  attach(anchor: HTMLElement, explain: () => Explanation | null, action?: { label: string; run: () => void }) {
+    this.hover(anchor, explain);
     anchor.addEventListener("click", (e) => {
       const what = explain();
-      const tapped = this.touch && e.detail > 0;
-      if (what && (tapped || !action)) {
-        if (tapped && this.pinned && this.anchor === anchor) this.close();
-        else this.open(anchor, what, tapped, action);
-      } else if (action) { this.close(); action.run(); }
+      if (!what) { this.close(); action?.run(); return; }
+      if (this.pinned && this.anchor === anchor) return this.close();
+      this.open(anchor, what, true, action);
+      if (e.detail === 0) this.box.querySelector("button")?.focus(); // keyboard
     });
   }
 

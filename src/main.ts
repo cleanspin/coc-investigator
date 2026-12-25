@@ -1,35 +1,25 @@
 import "./style.css";
 import type { ThrownDie, Tray } from "./dice/tray";
 import { Tip } from "./tip";
+import { complete, loadCurrent, remove, saved, store } from "./roster";
 import {
   bracketFor, checksDue, CHARACTERISTICS, cryptoDie, derived, DERIVED_NAMES, diceCount, emptyState, explain, finalValue, formula, KEYS,
-  leftToTake, luckDue, minus, MAX_AGE, MIN_AGE, NAMES, OCCUPATIONS, rollChecks, rollDice, rolled, score,
-  type Characteristic, type Explained, type Explanation, type Key, type Occupation, type State,
+  leftToTake, luckDue, minus, NAMES, rollChecks, rollDice, rolled, score,
+  type Characteristic, type Explained, type Explanation, type Key,
 } from "./rules";
+import { spent } from "./skills";
+import { SkillsView } from "./skillsView";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") =>
   Object.assign(document.createElement(tag), { className, textContent: text });
 
 // ---------- state ----------
-const STORE = "investigator";
-let state = load();
-const past: string[] = [];
+let state = loadCurrent();
 let busy = false;
 /** Groups whose dice are still in the air; their values stay blank until they land. */
 const inAir = new Set<string>();
-
-function load(): State {
-  try {
-    const saved = { ...emptyState(), ...JSON.parse(localStorage.getItem(STORE) ?? "{}") } as State;
-    saved.age = Math.min(MAX_AGE, Math.max(MIN_AGE, Math.round(Number(saved.age)) || 28));
-    if (!(saved.occupation in OCCUPATIONS)) saved.occupation = "EDU";
-    derived(saved); // throws if the saved shape is unusable
-    return saved;
-  } catch { return emptyState(); }
-}
-function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private mode: play on */ } }
-function remember() { past.push(JSON.stringify(state)); if (past.length > 30) past.shift(); }
+const save = () => store(state);
 
 // ---------- 2D dice, the resting form of the 3D ones ----------
 const PIPS = ["", "4", "26", "246", "0268", "02468", "035268"];
@@ -66,7 +56,7 @@ const cells = new Map(KEYS.map((key) => {
   const label = el("span", "label", NAMES[key]);
   const value = el("span", "value"), parts = el("span", "parts"), dice = el("span", "dice");
   cell.append(label, value, parts, dice);
-  tip.attach(cell, why(key), { label: "Roll again", run: () => void rollKeys([key]) });
+  tip.attach(cell, why(key), { label: "Reroll", run: () => void rollKeys([key]) });
   $("grid").append(cell);
   return [key, { cell, value, parts, dice }] as const;
 }));
@@ -80,10 +70,7 @@ const derivedOut = new Map(DERIVED.map((key) => {
   $("derived").append(box);
   return [key, value] as const;
 }));
-tip.attach($("occupation-points"), why("occupation"));
-tip.attach($("interest-points"), why("interest"));
-
-for (const [key, text] of Object.entries(OCCUPATIONS)) $("occupation").append(new Option(text, key));
+const skills = new SkillsView($("skills"), () => state, () => { save(); render(); }, tip, () => busy);
 
 const takers = new Map(CHARACTERISTICS.filter((k) => ["STR", "CON", "DEX", "SIZ"].includes(k)).map((key) => {
   const row = el("label", "taker"), input = el("input"), out = el("output");
@@ -138,7 +125,7 @@ function render() {
     c.parts.replaceChildren(...(v === null ? [document.createTextNode(formula(key))]
       : key === "LUCK" ? [] : [el("span", "", `½ ${Math.floor(v / 2)}`), el("span", "", `⅕ ${Math.floor(v / 5)}`), ...(changed ? [el("s", "", `${raw}`)] : [])]));
     c.cell.setAttribute("aria-label", v === null ? `Roll ${NAMES[key]}, ${formula(key)}`
-      : `${NAMES[key]} ${v}${changed ? `, rolled ${raw}` : ""}. Roll again`);
+      : `${NAMES[key]} ${v}${changed ? `, rolled ${raw}` : ""}`);
     renderDice(key);
   }
 
@@ -180,14 +167,13 @@ function render() {
   const d = derived(state), flying = inAir.size > 0;
   const show = (v: number | string | null) => (v === null || flying ? "" : typeof v === "number" ? minus(v) : v);
   for (const key of DERIVED) derivedOut.get(key)!.textContent = show(d[key]);
-  $<HTMLSelectElement>("occupation").value = state.occupation;
-  $("occupation-points").textContent = show(d.occupation);
-  $("interest-points").textContent = show(d.interest);
-  $("occupation-points").setAttribute("aria-label", `Occupation points ${show(d.occupation)}`);
-  $("interest-points").setAttribute("aria-label", `Personal interest points ${show(d.interest)}`);
+  skills.render();
 
-  $<HTMLButtonElement>("undo").disabled = busy || past.length === 0;
-  $<HTMLButtonElement>("copy").disabled = busy || KEYS.some((k) => !state.rolls[k]);
+  const name = $<HTMLInputElement>("name");
+  if (name.value !== state.name) name.value = state.name;
+  $<HTMLButtonElement>("save").disabled = busy || !!state.id || !complete(state);
+  $("save").textContent = state.id ? "Saved" : "Save";
+  $<HTMLButtonElement>("open").disabled = busy || saved().length === 0;
   $("roll").textContent = busy ? "Skip" : "Roll investigator";
 }
 
@@ -271,7 +257,6 @@ async function skip() {
 
 function rollKeys(keys: Key[]) {
   return run(async () => {
-    remember();
     for (const key of keys) {
       state.rolls[key] = rollDice(key, cryptoDie);
       if (key === "EDU") state.checks = [];
@@ -285,43 +270,73 @@ function rollKeys(keys: Key[]) {
   });
 }
 
-// ---------- events ----------
-$("roll").onclick = () => rollKeys([...KEYS]);
-$("age-roll").onclick = () => run(async () => { remember(); await ageRolls(); });
-$("tray").onclick = () => skip();
-$("undo").onclick = () => { const last = past.pop(); if (last) { state = JSON.parse(last); $<HTMLInputElement>("name").value = state.name; save(); render(); } };
+// ---------- saving and opening ----------
+function keep() {
+  state.id = crypto.randomUUID();
+  if (!save()) { state.id = null; $("live").textContent = "This browser is not letting the app save."; }
+  render();
+}
+/** Spent points are real work: offer to save them before the sheet is replaced. */
+function replacing(next: () => void) {
+  if (state.id || !spent(state)) return next();
+  const dialog = $<HTMLDialogElement>("unsaved");
+  $("unsaved-title").textContent = `Save ${state.name.trim() || "this investigator"} first?`;
+  dialog.onclose = () => {
+    if (dialog.returnValue === "save") keep();
+    if (dialog.returnValue === "save" || dialog.returnValue === "discard") next();
+  };
+  dialog.returnValue = "";
+  dialog.showModal();
+}
+function rollNew() {
+  if (busy) return skip();
+  replacing(() => {
+    // A saved investigator stays as it is; the next one starts on a fresh sheet.
+    state = state.id ? { ...emptyState(), age: state.age } : { ...state, points: { job: {}, own: {} } };
+    void rollKeys([...KEYS]);
+  });
+}
+function drawRoster() {
+  const list = saved();
+  $("roster").replaceChildren(...list.map((s) => {
+    const li = el("li"), open = el("button", "pick"), drop = el("button", "minor", "Delete");
+    open.type = drop.type = "button";
+    open.append(el("b", "", s.name.trim() || "Unnamed investigator"), el("span", "", [s.occupation, `aged ${s.age}`].filter(Boolean).join(", ")));
+    if (s.id === state.id) open.setAttribute("aria-current", "true");
+    open.onclick = () => {
+      $<HTMLDialogElement>("saved").close();
+      if (s.id !== state.id) replacing(() => { state = s; save(); render(); scrollTo(0, 0); void warm(); });
+    };
+    drop.setAttribute("aria-label", `Delete ${s.name.trim() || "unnamed investigator"}`);
+    drop.onclick = () => {
+      if (drop.textContent === "Delete") { drop.textContent = "Really?"; drop.classList.add("sure"); return; }
+      remove(s.id!);
+      if (state.id === s.id) { state.id = null; save(); } // still on the sheet, just not saved
+      render();
+      if (saved().length) drawRoster(); else $<HTMLDialogElement>("saved").close();
+    };
+    drop.onblur = () => { drop.textContent = "Delete"; drop.classList.remove("sure"); };
+    li.append(open, drop);
+    return li;
+  }));
+}
+for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(""); });
 
-let ageBefore: string | null = null;
+// ---------- events ----------
+$("roll").onclick = rollNew;
+$("save").onclick = () => { keep(); if (state.id && !state.name.trim()) $("name").focus(); };
+$("open").onclick = () => { drawRoster(); $<HTMLDialogElement>("saved").showModal(); };
+$("age-roll").onclick = () => run(ageRolls);
+$("tray").onclick = () => skip();
 $<HTMLInputElement>("age").oninput = (e) => {
   if (busy) { void skip(); render(); return; }
-  ageBefore ??= JSON.stringify(state);
   const age = +(e.target as HTMLInputElement).value;
   if (bracketFor(age) !== bracketFor(state.age)) { state.checks = []; state.taken = {}; }
   state.age = age;
   save(); render();
 };
-$("age").onchange = () => { if (ageBefore) past.push(ageBefore); ageBefore = null; render(); void warm(); };
-$<HTMLInputElement>("name").value = state.name;
+$("age").onchange = () => void warm();
 $<HTMLInputElement>("name").oninput = (e) => { state.name = (e.target as HTMLInputElement).value; save(); };
-$<HTMLSelectElement>("occupation").onchange = (e) => { state.occupation = (e.target as HTMLSelectElement).value as Occupation; save(); render(); };
-
-function summary() {
-  const d = derived(state), v = (k: Key) => finalValue(state, k);
-  return [
-    `${state.name.trim() || "Investigator"}, age ${state.age}`,
-    KEYS.map((k) => `${k === "LUCK" ? "Luck" : k} ${v(k)}`).join("  "),
-    `HP ${d.hp}  MP ${d.mp}  SAN ${d.san}  Move ${d.move}  Damage bonus ${d.bonus}  Build ${minus(d.build!)}`,
-    `Occupation points ${d.occupation} (${OCCUPATIONS[state.occupation]})  Personal interest ${d.interest}`,
-    ...(leftToTake(state) ? [`Age still takes ${leftToTake(state)} from ${bracketFor(state.age).pool.join("/")}`] : []),
-    ...(checksDue(state) ? [`EDU checks still to roll: ${checksDue(state)}`] : []),
-  ].join("\n");
-}
-$("copy").onclick = async () => {
-  let said = "Copied";
-  try { await navigator.clipboard.writeText(summary()); } catch { said = "Not allowed"; }
-  $("copy").textContent = said;
-  setTimeout(() => { $("copy").textContent = "Copy"; }, 1400);
-};
 
 let resized = 0;
 addEventListener("resize", () => { clearTimeout(resized); resized = window.setTimeout(warm, 300); });

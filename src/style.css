@@ -33,7 +33,6 @@ h1 { font: 400 1.5rem/1.2 "Goudy", Georgia, serif; }
 #name { min-width: 0; width: 100%; padding: 0.1rem 0; font: 400 1.5rem/1.2 "Goudy", Georgia, serif; color: var(--red); background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
 #name::placeholder { color: var(--soft); opacity: 0.75; }
 #name:focus { outline: none; border-bottom-color: var(--red); box-shadow: 0 1px 0 var(--red); }
-.edition { grid-column: 1 / -1; margin-top: 0.3rem; font-size: 0.75rem; color: var(--soft); }
 
 /* Characteristics: one ruled table, as printed on the sheet. */
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); border: solid var(--ink); border-width: 3px 0 1px; }
@@ -91,11 +90,52 @@ input[type="range"]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border:
 @media (hover: hover) { .box:hover, .total:hover { background: var(--well); } }
 .box b { display: block; min-height: 1.9rem; font: 400 1.6rem/1.9rem "Goudy", Georgia, serif; }
 
-.points { display: grid; gap: 0.25rem; }
-.points > div { display: flex; align-items: center; flex-wrap: wrap; gap: 0 0.6rem; min-height: 2.25rem; }
-.total { min-width: 3.5rem; min-height: 2.25rem; padding: 0 0.25rem; margin-left: auto; text-align: right; background: none; border: 0; border-radius: 0; font: 400 1.5rem/1 "Goudy", Georgia, serif; }
-.points .how, .points select { color: var(--soft); }
-.points select { padding: 0.35rem 0.2rem; background: var(--paper); border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.job { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; }
+.job label { font-weight: 600; }
+.job select { flex: 1 1 12rem; }
+#occupation { font: 400 1.5rem/1.3 "Goudy", Georgia, serif; }
+.how-points { margin-top: 0.4rem; color: var(--soft); max-width: 44rem; }
+#skills select, .skill input { min-width: 0; padding: 0.35rem 0.1rem; background: var(--paper); border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+/* Choosing a pool; what is left stays in view while the list scrolls. */
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; margin-top: 0.75rem; padding-top: env(safe-area-inset-top); background: var(--paper); border-bottom: 1px solid var(--ink); }
+.tab { flex: 1; display: grid; justify-items: start; min-height: 3.25rem; padding: 0.4rem 0.6rem; text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; }
+.tab b { font: 400 1.35rem/1.2 "Goudy", Georgia, serif; }
+.tab span { font-size: 0.8125rem; }
+.tab[aria-pressed="true"] { border-bottom-color: var(--ink); }
+.tab[aria-pressed="true"] span { font-weight: 600; }
+.tab[aria-pressed="false"] { color: var(--soft); }
+.tab .over { color: var(--red); }
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 3rem; }
+.skill { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem 2.5rem 2.5rem 3rem; align-items: center; min-height: 3.25rem; border-bottom: 1px solid var(--rule); }
+.skill-name { display: grid; padding-right: 0.5rem; overflow-wrap: anywhere; }
+.skill-name small { font-size: 0.75rem; color: var(--soft); }
+.skill-name small.due { color: var(--red); }
+.raised .skill-name > span:first-child { font-weight: 600; }
+.choice { display: grid; }
+.choice select { text-overflow: ellipsis; }
+.choice select.open { color: var(--red); }
+.skill input { width: 100%; padding: 0; text-align: center; font-weight: 600; border-bottom: 0; background: none; }
+.choice input { text-align: left; font-weight: 400; border-bottom: 1px solid var(--red); }
+.skill input.zero { color: var(--soft); font-weight: 400; }
+.step { width: 2.5rem; height: 2.75rem; font-size: 1.25rem; line-height: 1; background: none; border: 0; border-radius: 0.3rem; user-select: none; -webkit-user-select: none; }
+.total { min-width: 0; width: 100%; min-height: 2.75rem; padding: 0; font: 400 1.6rem/1 "Goudy", Georgia, serif; text-align: right; background: none; border: 0; border-radius: 0; }
+.skill:not(.raised) .total { color: var(--soft); }
+.total:disabled { opacity: 1; }
+.adder { grid-template-columns: 1fr; }
+@media (hover: hover) { .step:hover:enabled { background: var(--well); } }
+
+dialog { margin: auto; width: min(26rem, calc(100vw - 2rem)); max-height: min(36rem, 85dvh); padding: 1.25rem; overflow: auto; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-top-width: 3px; border-radius: 0; }
+dialog::backdrop { background: rgb(5 20 16 / 0.5); }
+h2 { font: 400 1.5rem/1.2 "Goudy", Georgia, serif; }
+dialog p { margin-top: 0.6rem; color: var(--soft); }
+dialog form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+#roster { margin: 0.75rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+#roster li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--rule); }
+.pick { display: grid; min-width: 0; min-height: 3.5rem; padding: 0.4rem 0; text-align: left; background: none; border: 0; overflow-wrap: anywhere; }
+.pick b { font: 400 1.25rem/1.2 "Goudy", Georgia, serif; }
+.pick[aria-current] b { color: var(--red); }
+.pick span { font-size: 0.8125rem; color: var(--soft); }
+.sure { color: var(--red); border-color: var(--red); }
 
 .actions { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: 5.5rem minmax(0, 19rem) 5.5rem; justify-content: center; gap: 0.5rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
 .major, .minor { min-height: 2.75rem; padding: 0 0.9rem; border-radius: 0.3rem; font-weight: 600; white-space: nowrap; }
@@ -121,19 +161,19 @@ button:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
 .tip-what .die { background: var(--on-ink); color: var(--ink); }
 .tip-what .die:last-of-type { margin-right: 0.25rem; }
 .tip-note { margin-top: 0.5rem; font-size: 0.8125rem; opacity: 0.85; }
-#tip button { width: 100%; min-height: 2.75rem; margin-top: 0.7rem; border: 0; border-radius: 0.3rem; background: var(--on-ink); color: var(--ink); font-weight: 600; }
+#tip button { display: block; width: 100%; min-height: 2.75rem; margin-top: 0.7rem; border: 0; border-radius: 0.3rem; background: var(--on-ink); color: var(--ink); font-weight: 600; }
 
 /* The font shorthand resets figure style, so ask for lining figures again. */
-.value, .age-line output, .box b, .total, .tip-head b { font-variant-numeric: lining-nums; }
+.value, .age-line output, .box b, .total, .tip-head b, .tab b { font-variant-numeric: lining-nums; }
 
 @media (max-width: 23rem) { .actions { grid-template-columns: 4rem minmax(0, 1fr) 4rem; padding-inline: 0.75rem; } .major { padding: 0 0.5rem; } }
 
 @media (min-width: 56rem) {
-  .sheet { grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 1fr); grid-template-rows: auto auto auto auto 1fr; gap: 1.25rem 3rem; max-width: 72rem; min-height: 100dvh; padding: 2.25rem 2.5rem; align-content: start; }
-  .who { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; }
+  .sheet { grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 1fr); grid-template-rows: auto auto auto 1fr auto; gap: 1.25rem 3rem; max-width: 72rem; padding: 2.25rem 2.5rem; align-content: start; }
+  .who { grid-column: 1 / -1; }
   h1, #name { font-size: 2.125rem; }
-  .edition { grid-column: auto; }
-  .grid { grid-row: 2 / span 5; align-self: start; }
+  .grid { grid-row: 2 / span 3; align-self: start; }
+  #skills { grid-column: 1 / -1; }
   .cell { padding: 1rem 0.5rem 1.1rem; }
   .label { font-size: 0.9375rem; }
   .value { font-size: 4.25rem; line-height: 4.6rem; min-height: 4.6rem; }

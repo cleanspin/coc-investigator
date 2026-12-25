@@ -34,6 +34,16 @@ for (const c of cases.filter((c) => !only || c.name === only)) {
     await wait(300);
     await page.screenshot({ path: `${out}/${c.name}-tip${i}.png` });
   }
+  await page.keyboard.press("Escape");
+  await page.$eval("#occupation", (e) => { e.value = "Professor"; e.dispatchEvent(new Event("change")); });
+  for (const n of [1, 2, 3]) for (let i = 0; i < 6; i++) await page.$eval(`.skill:nth-child(${n}) .step.more`, (b) => b.click());
+  await page.$eval("#skills", (e) => e.scrollIntoView());
+  await wait(200); await page.screenshot({ path: `${out}/${c.name}-skills.png` });
+  await page.$eval(".tab:nth-child(2)", (b) => b.click());
+  await wait(200); await page.screenshot({ path: `${out}/${c.name}-interest.png` });
+  await page.$eval("#save", (b) => b.click()); await page.type("#name", "Ada Whateley");
+  await page.$eval("#open", (b) => b.click());
+  await wait(200); await page.screenshot({ path: `${out}/${c.name}-open.png` });
   const info = await page.evaluate(() => ({ state: localStorage.investigator, live: document.querySelector("#live").textContent,
     overflow: document.documentElement.scrollWidth - innerWidth, page: document.documentElement.scrollHeight }));
   console.log(c.name, `${Date.now() - t0}ms`, `${n - 1} frames`, JSON.stringify(info), problems);

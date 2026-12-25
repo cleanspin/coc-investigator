@@ -3,6 +3,8 @@
 Call of Cthulhu 7e character creation roller. Offline PWA, live at https://coc.compassrosesystems.com
 
 - `src/rules.ts`: the 7e rules, pure and tested (formulas, age effects, derived values)
+- `src/skills.ts`: occupations, skill bases and point spending, also pure and tested; `src/skillsView.ts` draws them
+- `src/roster.ts`: the current sheet and saved investigators, in localStorage
 - `src/dice/`: `sim.ts` physics (in a worker), `shapes.ts` geometry, `meshes.ts` look, `tray.ts` playback
 - `src/tip.ts`: the explanation shown on hover or tap; its content comes from `explain` in the rules
 - `src/main.ts`: state, sheet and roll sequence
