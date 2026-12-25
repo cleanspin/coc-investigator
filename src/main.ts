@@ -1,4 +1,6 @@
 import "./style.css";
+import "./paper.css";
+import { drawPaper } from "./paper";
 import type { ThrownDie, Tray } from "./dice/tray";
 import { Tip } from "./tip";
 import { complete, loadCurrent, remove, saved, store } from "./roster";
@@ -8,7 +10,8 @@ import {
   type Characteristic, type Explained, type Explanation, type Key,
 } from "./rules";
 import { fillCredit, spent } from "./skills";
-import { SkillsView } from "./skillsView";
+import { unfinished } from "./sheet";
+import { drawing, SkillsView } from "./skillsView";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") =>
@@ -44,7 +47,7 @@ const tip = new Tip((e: Explanation) => {
     li.append(el("b", "", line.amount), what);
     list.append(li);
   }
-  return [head, list, ...(e.note ? [el("p", "tip-note", e.note)] : [])];
+  return [head, ...(e.about ? [el("p", "tip-about", e.about)] : []), list, ...(e.note ? [el("p", "tip-note", e.note)] : [])];
 });
 /** Nothing to explain while dice are in the air. */
 const why = (what: Explained) => () => (busy ? null : explain(state, what));
@@ -171,6 +174,12 @@ function render() {
 
   const name = $<HTMLInputElement>("name");
   if (name.value !== state.name) name.value = state.name;
+  const art = $("job-art");
+  if (art.dataset.job !== state.occupation) {
+    art.dataset.job = state.occupation;
+    art.hidden = !state.occupation;
+    art.replaceChildren(...(state.occupation ? drawing(state.occupation).childNodes : []));
+  }
   $<HTMLButtonElement>("save").disabled = busy || !!state.id || !complete(state);
   $("save").textContent = state.id ? "Saved" : "Save";
   $<HTMLButtonElement>("open").disabled = busy || saved().length === 0;
@@ -276,9 +285,16 @@ function rollKeys(keys: Key[]) {
 }
 
 // ---------- saving and opening ----------
+let toasted = 0;
+function toast(text: string) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toasted);
+  toasted = window.setTimeout(() => { $("toast").hidden = true; }, 3500);
+}
 function keep() {
   state.id = crypto.randomUUID();
-  if (!save()) { state.id = null; $("live").textContent = "This browser is not letting the app save."; }
+  if (save()) toast("Saved. Changes from here on are kept too.");
+  else { state.id = null; toast("This browser is not letting the app save."); }
   render();
 }
 /** Spent points are real work: offer to save them before the sheet is replaced. */
@@ -327,10 +343,60 @@ function drawRoster() {
 }
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(""); });
 
+// ---------- the full sheet ----------
+const PAGE = 794;
+let near = false, sheetTop = 0;
+function fit() {
+  const whole = Math.min(1.25, (document.documentElement.clientWidth - 24) / PAGE);
+  $("paper-zoom").hidden = whole >= 1;
+  $("paper-zoom").textContent = near ? "Whole page" : "Zoom in";
+  const zoom = near && whole < 1 ? 1.1 : whole;
+  $("pages").style.setProperty("--zoom", `${zoom}`);
+  return zoom;
+}
+/** Zooms between the whole page and reading size, keeping the tapped spot in place. */
+function zoomAt(x: number, y: number) {
+  if ($("paper-zoom").hidden) return;
+  const before = $("pages").getBoundingClientRect(), old = fit();
+  const px = (x - before.left) / old, py = (y - before.top) / old;
+  near = !near;
+  const now = fit(), after = $("pages").getBoundingClientRect();
+  $("paper-scroll").scrollLeft += after.left + px * now - x;
+  scrollBy(0, after.top + py * now - y);
+}
+/** It has its own history entry, so the phone's back button leaves it. */
+function paper() {
+  const on = !!history.state?.paper, was = !$("paper").hidden;
+  if (on === was) return;
+  if (on) {
+    sheetTop = scrollY; near = false; $("toast").hidden = true;
+    $("pages").innerHTML = drawPaper(state);
+    const left = unfinished(state);
+    $("paper-note").textContent = left.length ? `Not finished: ${left.join(", ")}.` : "";
+  }
+  document.querySelector("main")!.hidden = on; $("paper").hidden = !on;
+  document.title = on && state.name.trim() ? `${state.name.trim()}, investigator` : title; // names the PDF
+  if (on) fit();
+  scrollTo(0, on ? 0 : sheetTop);
+}
+const title = document.title;
+addEventListener("popstate", paper);
+$("paper-back").onclick = () => history.back();
+$("paper-print").onclick = () => print();
+$("paper-zoom").onclick = () => zoomAt(innerWidth / 2, innerHeight / 3);
+$("pages").onclick = (e) => zoomAt(e.clientX, e.clientY);
+
 // ---------- events ----------
 $("roll").onclick = rollNew;
+const menu = $("menu");
+menu.addEventListener("beforetoggle", () => {
+  const at = $("more").getBoundingClientRect();
+  menu.style.top = `${at.bottom + 4}px`; menu.style.right = `${document.documentElement.clientWidth - at.right}px`;
+});
+menu.addEventListener("click", () => menu.hidePopover());
 $("save").onclick = () => { keep(); if (state.id && !state.name.trim()) $("name").focus(); };
 $("open").onclick = () => { drawRoster(); $<HTMLDialogElement>("saved").showModal(); };
+$("full").onclick = () => { history.pushState({ paper: true }, ""); paper(); };
 $("age-roll").onclick = () => run(ageRolls);
 $("tray").onclick = () => skip();
 $<HTMLInputElement>("age").oninput = (e) => {
@@ -344,8 +410,9 @@ $("age").onchange = () => void warm();
 $<HTMLInputElement>("name").oninput = (e) => { state.name = (e.target as HTMLInputElement).value; save(); };
 
 let resized = 0;
-addEventListener("resize", () => { clearTimeout(resized); resized = window.setTimeout(warm, 300); });
+addEventListener("resize", () => { clearTimeout(resized); resized = window.setTimeout(warm, 300); if (!$("paper").hidden) fit(); });
 
 render();
+paper();
 // Load the 3D dice once the sheet is on screen, so the first throw is instant too.
 setTimeout(warm, 60);

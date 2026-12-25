@@ -58,6 +58,10 @@ describe("points", () => {
     expect(s.points.job).toEqual({ History: 30, [S.CREDIT]: 20 });
     expect(S.choices(s, 5).flatMap((g) => g.ids)).not.toContain("History");
   });
+  it("says what every skill is for", () => {
+    for (const id of [...S.LISTED, S.CREDIT, "Science (Biology)", "Survival (Swamp)"]) expect(S.aboutSkill(id), id).not.toBe("");
+    for (const f of Object.keys(S.FAMILIES)) expect(S.aboutSkill(`${f} (New)`), f).not.toBe("");
+  });
   it("fills in the minimum Credit Rating and will not go below it", () => {
     const s = make("Professor");
     expect(s.points.job).toEqual({ [S.CREDIT]: 20 }); expect(S.spent(s)).toBe(false);

@@ -164,7 +164,7 @@ export const DERIVED_NAMES = {
 } as const;
 export type Explained = Key | keyof typeof DERIVED_NAMES;
 export interface Line { amount: string; label: string; dice?: number[] }
-export interface Explanation { title: string; total: string; lines: Line[]; note?: string }
+export interface Explanation { title: string; total: string; about?: string; lines: Line[]; note?: string }
 
 export const minus = (n: number) => (n < 0 ? `−${-n}` : `${n}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");

@@ -7,6 +7,7 @@ Call of Cthulhu 7e character creation roller. Offline PWA, live at https://coc.c
 - `src/roster.ts`: the current sheet and saved investigators, in localStorage
 - `src/dice/`: `sim.ts` physics (in a worker), `shapes.ts` geometry, `meshes.ts` look, `tray.ts` playback
 - `src/tip.ts`: the explanation shown on hover or tap; its content comes from `explain` in the rules
+- `src/sheet.ts`: what goes in each box of the printable sheet; `src/paper.ts` and `src/paper.css` lay it out as two A4 pages, arranged like the game's 1920s sheet but with our own drawing
 - `src/main.ts`: state, sheet and roll sequence
 
 Results come from `crypto.getRandomValues`. The physics only decides how the dice move; each die is

@@ -1,4 +1,5 @@
 /** Occupations, skills and how points are spent on them. Pure logic, no DOM. */
+import { ABOUT, FAMILY_ABOUT } from "./about";
 import { finalValue, minus, NAMES, type Characteristic, type Explanation, type Key, type State } from "./rules";
 
 const BASES: Record<string, number> = {
@@ -23,7 +24,7 @@ export const FAMILIES: Record<string, Family> = {
   Survival: { base: 10, open: true, known: names("Arctic, Desert, Forest, Mountain, Sea") },
 };
 export const speciality = (family: string, name: string) => `${family} (${name})`;
-const familyOf = (id: string) => { const m = /^(.+?) \((.+)\)$/.exec(id); return m && m[1] in FAMILIES ? { family: m[1], name: m[2] } : null; };
+export const familyOf = (id: string) => { const m = /^(.+?) \((.+)\)$/.exec(id); return m && m[1] in FAMILIES ? { family: m[1], name: m[2] } : null; };
 
 /** Always listed for personal interest; other specialities are added when wanted. */
 export const LISTED = [...Object.keys(BASES), DODGE, OWN_LANGUAGE, "Fighting (Brawl)", "Firearms (Handgun)", "Firearms (Rifle/Shotgun)"].sort();
@@ -216,13 +217,15 @@ export function explainPool(s: State, pool: Pool): Explanation | null {
   };
 }
 
+export const aboutSkill = (id: string) => ABOUT[id] ?? FAMILY_ABOUT[familyOf(id)?.family ?? ""] ?? "";
+
 export function explainSkill(s: State, id: string): Explanation | null {
   const base = baseOf(s, id);
   if (base === null) return null;
   const total = skillTotal(s, id), job = s.points.job[id] ?? 0, own = s.points.own[id] ?? 0;
-  const from = id === DODGE ? "Half your Dexterity" : id === OWN_LANGUAGE ? "Your Education" : "Base chance, untrained";
+  const from = id === DODGE ? "Half your Dexterity" : id === OWN_LANGUAGE ? "Your Education" : id === CREDIT ? "Everyone starts with none" : "What everyone starts with";
   return {
-    title: id, total: `${total}`,
+    title: id, total: `${total}`, about: aboutSkill(id),
     lines: [{ amount: `${base}`, label: from }, ...(job ? [{ amount: `+${job}`, label: "Occupation points" }] : []), ...(own ? [{ amount: `+${own}`, label: "Personal interest points" }] : [])],
     note: `Hard success at ${Math.floor(total / 2)}, extreme at ${Math.floor(total / 5)}.`,
   };

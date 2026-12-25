@@ -1,0 +1,100 @@
+/* The printable sheet: two A4 pages, always dark ink on white. Sizes are in px at 794 wide. */
+@page { size: A4; margin: 0; }
+#paper { min-height: 100dvh; background: var(--well); }
+.paper-bar { position: sticky; top: 0; left: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: calc(0.5rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left)); background: var(--paper); border-bottom: 1px solid var(--ink); }
+#paper-note { flex: 1 1 100%; font-size: 0.8125rem; color: var(--red); }
+#paper-note:empty { display: none; }
+#paper-zoom { margin-left: auto; }
+#paper-scroll { overflow-x: auto; padding: 0.75rem; }
+#pages { display: grid; gap: 14px; width: max-content; margin: 0 auto; zoom: var(--zoom, 1); }
+
+.page { --pi: #14211e; --pr: #9aa8a0; position: relative; display: flex; flex-direction: column; width: 794px; height: 1122px; padding: 44px 48px 42px; overflow: hidden; color: var(--pi); background: #fff; font: 400 12.5px/1.2 "Goudy", Georgia, serif; font-variant-numeric: lining-nums; }
+.p-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.page h2 { width: max-content; margin: 0 auto; padding: 3px 18px 2px; font-size: 19px; border: 1px solid var(--pi); border-bottom: 0; border-radius: 10px 10px 0 0; }
+.page h4 { font-size: 18px; font-weight: 400; text-align: center; }
+.page b { font: 600 13px/1 "Libre Franklin Variable", Arial, sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+.page u { text-decoration: none; }
+
+.p-top { display: grid; grid-template-columns: 1fr 150px; gap: 16px; }
+.p-top h2 { margin-bottom: 4px; }
+.p-who { display: grid; grid-template-columns: 1.35fr 1.1fr 0.8fr; gap: 6px 12px; }
+.p-field { display: flex; align-items: flex-end; gap: 5px; min-width: 0; font-size: 15px; white-space: nowrap; }
+.p-field b { flex: 1; min-width: 0; height: 21px; padding: 4px 3px 0; overflow: hidden; border-bottom: 1px solid var(--pi); font-size: 12.5px; }
+.p-side { text-align: center; }
+.p-side p { margin-top: 8px; font-size: 20px; }
+.p-portrait { display: grid; place-items: center; height: 184px; border: 3px double var(--pi); }
+.p-portrait svg { width: 108px; }
+
+.page h3 { display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg); font: 400 13.5px/1 "Goudy", Georgia, serif; letter-spacing: 0.04em; border-right: 1px solid var(--pi); }
+.p-stats { display: grid; grid-template-columns: 18px 1fr 1fr 1.22fr; gap: 0 9px; margin-top: 14px; }
+.p-stats > div { display: grid; gap: 11px; padding-top: 9px; }
+.p-stat { display: grid; grid-template-columns: 43px 1fr; align-items: center; font-size: 17px; }
+.p-stat small { display: block; margin-top: -3px; font-size: 9.5px; }
+.p-track { grid-template-columns: 82px 1fr; font-size: 14.5px; white-space: nowrap; }
+.p-boxes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 28px; border: 1px solid var(--pi); border-radius: 6px; }
+.p-boxes > span { position: relative; display: grid; place-items: center; }
+.p-boxes > span + span { border-left: 1px solid var(--pi); }
+.p-boxes i { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font: 600 7px/10px "Libre Franklin Variable", Arial, sans-serif; }
+.p-stats .p-boxes b { font-size: 16px; }
+.p-tick { width: 11px; height: 11px; border: 1px solid var(--pi); }
+
+.p-states { display: flex; justify-content: space-between; margin: 12px 0 14px 28px; font-size: 14px; }
+.p-states > span { display: flex; align-items: center; gap: 5px; }
+.p-states .p-boxes { width: 34px; height: 22px; }
+
+.p-skills { flex: 1; min-height: 0; display: grid; grid-template-columns: 18px 1fr; gap: 10px; }
+.p-skills > div { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding-top: 4px; }
+.p-skill { display: grid; grid-template-columns: 11px minmax(0, 1fr) 84px; align-items: center; gap: 5px; }
+.p-skill em { font-style: normal; font-size: 10px; white-space: nowrap; color: #46554f; }
+.p-skill .p-boxes { height: calc(100% - 5px); max-height: 24px; }
+.p-skill b { font-weight: 450; }
+.p-skill.raised b { font-weight: 750; }
+.p-write { position: relative; display: flex; align-items: flex-end; gap: 3px; min-width: 0; }
+.p-write u { flex: 1; min-width: 0; height: 16px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--pi); }
+.p-write small { position: absolute; top: 100%; left: 0; font-size: 8.5px; line-height: 9px; color: #46554f; }
+.p-skill > span:nth-child(2) { letter-spacing: -0.01em; }
+.long > span:nth-child(2) { font-size: 11px; line-height: 1.05; }
+
+.p-combat { display: grid; grid-template-columns: 18px 1fr 176px; gap: 10px; margin-top: 14px; }
+.p-weapon { display: grid; grid-template-columns: 82px 92px 70px 68px 1fr 1fr 1fr; align-items: end; gap: 7px; height: 26px; text-align: center; }
+.p-weapon u { height: 21px; padding-top: 3px; border-bottom: 1px solid var(--pi); font-size: 13px; }
+.p-weapon .p-boxes { height: 23px; }
+.p-heads { height: 18px; font-size: 12.5px; white-space: nowrap; }
+.p-body { display: grid; align-content: space-between; font-size: 15px; }
+.p-body > div { display: flex; justify-content: space-between; align-items: center; }
+.p-body .p-boxes { width: 46px; height: 23px; }
+.p-body > div:nth-child(3) .p-boxes { width: 100px; }
+.p-body > div:nth-child(4) .p-boxes { width: 64px; }
+
+.p-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.p-line { height: 21px; border-bottom: 1px solid var(--pi); }
+.page h2 + .p-two { border-top: 1px solid var(--pi); }
+.page .p-two + h2 { margin-top: 16px; }
+.p-stories { row-gap: 9px; padding-top: 6px; }
+.p-stories .p-field, .p-two section > .p-field { font-size: 16px; }
+.p-stories + .p-two { margin-top: 14px; }
+.p-gear { gap: 12px; }
+.p-last { flex: 1; align-items: start; margin-top: 16px; }
+.p-mates { display: grid; grid-template-columns: 1fr 62px 1fr; align-items: center; gap: 6px; margin-top: 6px; }
+.p-mates > svg { width: 62px; color: #c9a03a; }
+.p-mate { margin-bottom: 6px; padding: 1px 6px 6px; border: 1px solid var(--pi); }
+.p-mate .p-field { font-size: 13px; }
+.p-rules { font: 400 10px/1.35 "Libre Franklin Variable", Arial, sans-serif; }
+.p-rules table { width: 100%; margin: 6px 0; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.p-rules :is(th, td) { padding: 2px; border: solid var(--pi); border-width: 0 1px; font-size: 9px; line-height: 1.2; }
+.p-rules tr:first-child th { border-top-width: 1px; } .p-rules tr:last-child td { border-bottom-width: 1px; }
+.p-rules p { margin-top: 3px; }
+.p-rules b { font-size: 10px; line-height: inherit; }
+
+/* The font shorthand resets figure style; only lining figures read well in tables. */
+.page * { font-variant-numeric: lining-nums; }
+@media (max-width: 23rem) { .paper-bar { gap: 0.35rem; } .paper-bar button { padding: 0 0.6rem; font-size: 0.875rem; } }
+
+@media print {
+  html, body, #paper { background: #fff; min-height: 0; }
+  body > :not(#paper), .paper-bar { display: none !important; }
+  #paper-scroll { padding: 0; overflow: visible; }
+  #pages { display: block; zoom: 1; margin: 0; }
+  .page { break-after: page; break-inside: avoid; }
+  .page:last-child { break-after: auto; }
+}

@@ -72,6 +72,7 @@ try {
   assert.equal(await text("#age-roll"), "Roll 1 EDU check");
   console.log("ok age change asks for the right rolls");
 
+  const menu = async (sel) => { await page.click("#more"); await page.waitForSelector("#menu:popover-open"); await page.click(sel); };
   const press = (sel) => page.$eval(sel, (e) => e.click());
   await press("#age-roll"); await idle(); await press('.tab[data-tab=pick]');
   assert.equal(await page.$$eval(".job-card", (all) => all.length), 31);
@@ -85,6 +86,9 @@ try {
   await page.$eval('[data-skill="Occult"] input', (e) => { e.value = "37"; e.dispatchEvent(new Event("change")); });
   assert.deepEqual((await state()).points.job, { "Credit Rating": 20, "Library Use": 5, Occult: 37 });
   assert.equal(await text(".tab[data-tab=job] b"), `${edu * 4 - 62} left`);
+  await tap('[data-skill="Occult"] .about'); await page.waitForSelector("#tip.pinned:not([hidden])");
+  assert.match(await text(".tip-about"), /folklore/); assert.deepEqual(await amounts(), ["5", "+37"]);
+  assert.equal(await text("#tip button"), "Choose another"); await page.keyboard.press("Escape");
   await press('[data-slot="5"]');
   await page.type('[data-other="Science"]', "alchemy"); await page.keyboard.press("Enter");
   await page.waitForSelector(".picker:not([open])");
@@ -99,11 +103,11 @@ try {
   assert.equal((await state()).points.job.Occult, 37);
   console.log("ok occupation after rolling, both pools, chosen and typed skills");
 
-  assert.equal(await page.$eval("#roll", (e) => getComputedStyle(e).display), "none"); // no rolling while spending
+  assert.equal(await page.$eval("#roll", (e) => e.checkVisibility()), false); // no rolling while spending
   await press(".tab[data-tab=rolls]");
   await page.click("#roll"); await page.waitForSelector("#unsaved[open]");
   await page.click('#unsaved button[value=""]');
-  await page.click("#save"); await page.type("#name", "Ada");
+  await menu("#save"); await page.waitForSelector("#toast:not([hidden])"); await page.type("#name", "Ada");
   assert.equal(await text("#save"), "Saved");
   const kept = await state();
   await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
@@ -113,14 +117,25 @@ try {
   await press('.tab[data-tab=pick]'); await press('[data-job="Lawyer"]'); await press('.tab[data-tab=rolls]');
   await page.click("#roll"); await page.waitForSelector("#tray.live"); await page.mouse.click(200, 300); await idle();
   assert.deepEqual((await state()).points.job, { "Credit Rating": 30 });
-  await page.click("#open"); await page.click("#roster .pick");
+  await menu("#open"); await page.click("#roster .pick");
   assert.deepEqual(await state(), kept);
-  await page.click("#open"); await page.click("#roster .minor"); await page.click("#roster .minor");
+  await menu("#open"); await page.click("#roster .minor"); await page.click("#roster .minor");
   await page.waitForSelector("#saved:not([open])");
   assert.equal(await page.evaluate(() => localStorage.investigators), "[]");
   assert.deepEqual((await state()).rolls, kept.rolls);
-  await page.click("#save");
+  await menu("#save");
   console.log("ok save, roll another, open, delete");
+
+  await menu("#full"); await page.waitForSelector("#paper:not([hidden])");
+  const row = (name) => page.$$eval(".p-skill", (all, name) => [...all.find((r) => r.textContent.includes(name)).querySelectorAll("b")].map((b) => b.textContent), name);
+  assert.deepEqual(await row("Occult"), ["42", "21", "8"]); assert.deepEqual(await row("Latin"), ["6", "3", "1"]);
+  assert.equal(await text(".p-who b"), "Ada"); assert.match(await text("#paper-note"), /job points left/);
+  const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  assert.equal(pdf.match(/\/Type\s*\/Page\b/g).length, 2);
+  await page.click("#paper-zoom"); assert.equal(await text("#paper-zoom"), "Whole page");
+  await page.goBack(); await page.waitForSelector("main:not([hidden])");
+  assert.equal(await page.$eval("#paper", (e) => e.hidden), true);
+  console.log("ok full sheet shows the numbers, prints two pages, back leaves it");
 
   await page.waitForFunction(() => navigator.serviceWorker.ready.then((r) => !!r.active));
   await page.reload({ waitUntil: "networkidle0" });

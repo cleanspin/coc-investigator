@@ -41,6 +41,7 @@ for (const c of cases.filter((c) => !only || c.name === only)) {
   await press('[data-job="Private Investigator"]');
   for (const id of ["Credit Rating", "Law", "Disguise"]) for (let i = 0; i < 4; i++) await press(`[data-skill="${id}"] .more`);
   await snap("skills");
+  await press('[data-skill="Law"] .about'); await snap("about"); await page.keyboard.press("Escape");
   await press('[data-slot="7"]'); await snap("any");
   await press(".picker-foot button"); await press(".tab[data-tab=own]");
   await press('[data-slot="Science"]'); await press('[data-id="Science (Biology)"]'); await snap("science");
@@ -48,6 +49,10 @@ for (const c of cases.filter((c) => !only || c.name === only)) {
   await page.$eval("#save", (b) => b.click()); await page.type("#name", "Ada Whateley");
   await page.$eval("#open", (b) => b.click());
   await wait(200); await page.screenshot({ path: `${out}/${c.name}-open.png` });
+  await page.keyboard.press("Escape"); await wait(100);
+  await page.click("#more"); await snap("menu"); await page.click("#full"); await snap("paper");
+  await page.pdf({ path: `${out}/${c.name}.pdf`, preferCSSPageSize: true });
+  if (c.w < 800) { await page.click("#paper-zoom"); await snap("zoomed"); }
   const info = await page.evaluate(() => ({ state: localStorage.investigator, live: document.querySelector("#live").textContent,
     overflow: document.documentElement.scrollWidth - innerWidth, page: document.documentElement.scrollHeight }));
   console.log(c.name, `${Date.now() - t0}ms`, `${n - 1} frames`, JSON.stringify(info), problems);

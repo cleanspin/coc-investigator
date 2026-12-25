@@ -12,12 +12,20 @@
 </head>
 <body>
   <main class="sheet">
-    <header class="who">
-      <h1>Investigator</h1>
-      <input id="name" type="text" aria-label="Investigator name" placeholder="Name" maxlength="40" autocomplete="off" spellcheck="false" />
+    <header class="bar">
+      <h1 class="sr">Investigator</h1>
+      <div class="who">
+        <span id="job-art" class="art" hidden></span>
+        <input id="name" type="text" aria-label="Investigator name" placeholder="Name" maxlength="40" autocomplete="off" spellcheck="false" />
+        <button id="more" type="button" aria-label="Save, open or print" popovertarget="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></button>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Investigator sheet"></div>
     </header>
-
-    <div class="tabs" id="tabs" role="tablist" aria-label="Investigator sheet"></div>
+    <div id="menu" popover>
+      <button id="save" type="button">Save</button>
+      <button id="open" type="button">Open</button>
+      <button id="full" type="button">Character sheet</button>
+    </div>
 
     <div id="rolls" role="tabpanel" aria-label="Rolls">
     <section class="grid" id="grid" aria-label="Characteristics"></section>
@@ -42,11 +50,7 @@
 
     <div id="skills" role="tabpanel" aria-label="Occupation and skills"></div>
 
-    <nav class="actions" aria-label="Actions">
-      <button id="save" class="minor">Save</button>
-      <button id="roll" class="major">Roll investigator</button>
-      <button id="open" class="minor">Open</button>
-    </nav>
+    <div class="actions"><button id="roll" class="major">Roll investigator</button></div>
   </main>
   <dialog id="saved" aria-labelledby="saved-title">
     <h2 id="saved-title">Saved investigators</h2>
@@ -63,6 +67,16 @@
       <button class="minor" value="">Cancel</button>
     </form>
   </dialog>
+  <section id="paper" aria-label="Character sheet" hidden>
+    <div class="paper-bar">
+      <button id="paper-back" class="minor" type="button">Back</button>
+      <button id="paper-zoom" class="minor" type="button">Zoom in</button>
+      <button id="paper-print" class="major" type="button">Print or save PDF</button>
+      <p id="paper-note"></p>
+    </div>
+    <div id="paper-scroll"><div id="pages"></div></div>
+  </section>
+  <p id="toast" role="status" hidden></p>
   <canvas id="tray" aria-hidden="true"></canvas>
   <p id="live" class="sr" aria-live="polite"></p>
   <script type="module" src="/src/main.ts"></script>
